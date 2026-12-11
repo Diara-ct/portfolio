@@ -20,6 +20,12 @@ function loadUser(req, res, next) {
   if (token) {
     const s = db.prepare("SELECT * FROM auth_sessions WHERE token_hash = ? AND expires_at > datetime('now')").get(sha256(token));
     if (s) req.user = db.prepare('SELECT * FROM users WHERE id = ?').get(s.user_id) || null;
+    // Le compte dont l'e-mail correspond à OWNER_EMAIL devient propriétaire dès sa visite suivante
+    if (req.user && OWNER_EMAIL && req.user.email === OWNER_EMAIL && req.user.role !== 'owner') {
+      db.prepare("UPDATE users SET role = 'owner' WHERE id = ?").run(req.user.id);
+      req.user.role = 'owner';
+      console.log('[propriétaire] compte reconnu et passé administratrice');
+    }
   }
   next();
 }
@@ -78,6 +84,7 @@ router.post('/register', rateLimit('register', 10, 3600e3), (req, res) => {
   let invitedBy = null;
   if (b.invite) { const inv = db.prepare('SELECT id FROM users WHERE invite_code = ?').get(String(b.invite)); invitedBy = inv?.id ?? null; }
   const role = OWNER_EMAIL && mail === OWNER_EMAIL ? 'owner' : 'user';
+  console.log(`[inscription] nouveau compte${role === 'owner' ? ' propriétaire' : ' (e-mail différent de OWNER_EMAIL)'}`);
   const r = db.prepare(`INSERT INTO users (first_name, last_name, username, email, recovery_email, phone, password_hash, role, invite_code, invited_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(firstName, lastName, username, mail, recovery || null, phone || null, bcrypt.hashSync(password, 11), role, randomToken(9), invitedBy);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(r.lastInsertRowid);
