@@ -51,8 +51,9 @@ function coverOf(b) {
     : db.prepare('SELECT * FROM moodboard_items WHERE board_id = ? ORDER BY position, id LIMIT 1').get(b.id);
   if (!item) return null;
   if (item.upload_id) return `/api/media/${item.upload_id}`;
-  const insp = db.prepare('SELECT upload_id FROM inspo_items WHERE id = ?').get(item.inspo_id);
-  return insp?.upload_id ? `/api/media/${insp.upload_id}` : null;
+  const src = item.beauty_id ? db.prepare('SELECT upload_id, image_url FROM beauty_items WHERE id = ?').get(item.beauty_id)
+    : db.prepare('SELECT upload_id, image_url FROM inspo_items WHERE id = ?').get(item.inspo_id);
+  return src?.upload_id ? `/api/media/${src.upload_id}` : src?.image_url || null;
 }
 
 // ---------- Amies ----------

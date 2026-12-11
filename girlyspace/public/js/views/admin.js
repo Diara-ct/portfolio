@@ -290,7 +290,7 @@ const PANES = {
 
   async inspo(el, reload) {
     const { items } = await get('/admin/inspo');
-    const form = (it = {}) => html`<label class="field">Titre<input class="input" name="title" maxlength="120" value="${it.title || ''}"></label><label class="field">Thème<input class="input" name="theme" maxlength="60" value="${it.theme || ''}" list="themes"><datalist id="themes">${['Poses', 'Outfits', 'Ongles', 'Coiffures', 'Maquillage', 'Lifestyle'].map(t => html`<option value="${t}">`)}</datalist></label>
+    const form = (it = {}) => html`<label class="field">Titre<input class="input" name="title" maxlength="120" value="${it.title || ''}"></label><label class="field">Thème<input class="input" name="theme" maxlength="60" value="${it.theme || ''}" list="themes"><datalist id="themes">${['Poses', 'Outfits', 'Idées de stories', 'Ongles', 'Coiffures', 'Maquillage', 'Lifestyle'].map(t => html`<option value="${t}">`)}</datalist></label>
       <label class="field">Description<textarea class="input" name="description" maxlength="1000">${it.description || ''}</textarea></label>
       <label class="field">Crédit<input class="input" name="credit" maxlength="200" value="${it.credit || ''}"><span class="hint">Uniquement des images libres de droits ou dont tu as l'autorisation.</span></label>
       <label class="field">Image${it.image ? ' (laisser vide pour garder l\'actuelle)' : ''}<input class="input" type="file" name="file" accept="image/jpeg,image/png,image/webp" ${it.id ? '' : 'required'}></label>${yes('published', it.published ?? true)}`;

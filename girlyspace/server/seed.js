@@ -111,6 +111,30 @@ function seed() {
   })();
   seedBook();
   seedLaunchCodes();
+  seedGallery();
+}
+
+/** Galeries BEAUTY et INSPO : photos de la propriétaire, hébergées dans le stockage Supabase (content/galerie/galerie.json). */
+function seedGallery() {
+  const file = path.join(__dirname, '..', 'content', 'galerie', 'galerie.json');
+  if (!fs.existsSync(file)) return;
+  const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (getSetting('gallery_version') === m.version) return;
+  const { mediaUrl } = require('./media');
+  const has = t => db.prepare(`SELECT 1 FROM ${t} WHERE image_url = ?`);
+  const insB = db.prepare('INSERT INTO beauty_items (section, category, image_url, ratio, position) VALUES (?, ?, ?, ?, ?)');
+  const insI = db.prepare('INSERT INTO inspo_items (theme, image_url, ratio, position) VALUES (?, ?, ?, ?)');
+  let n = 0;
+  db.transaction(() => {
+    m.items.forEach((it, i) => {
+      const url = mediaUrl((m.base || '') + it.file);
+      const ratio = it.w && it.h ? Math.round((it.h / it.w) * 1000) / 1000 : null;
+      if (it.kind === 'beauty') { if (!has('beauty_items').get(url)) { insB.run(it.section, it.category, url, ratio, i); n++; } }
+      else if (!has('inspo_items').get(url)) { insI.run(it.theme, url, ratio, i); n++; }
+    });
+    setSetting('gallery_version', m.version);
+  })();
+  console.log(`[galerie] ${n} photo(s) ajoutée(s)`);
 }
 
 module.exports = { seed, importManuscript };

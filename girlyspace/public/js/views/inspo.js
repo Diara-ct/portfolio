@@ -1,6 +1,7 @@
 import { html, mount, icon, state, toast, modal, busy, confirmDialog, formData, avatar, $$ } from '../ui.js';
 import { get, post, patch, del, upload } from '../api.js';
 import { store, pageHead, go } from '../app.js';
+import { gallery } from './gallery.js';
 
 const VIS = { private: ['Privé', 'lock'], public: ['Public', 'users'] };
 
@@ -27,13 +28,15 @@ export async function home(view, _p, q) {
   const body = view.querySelector('#body');
   if (tab === 'inspirations') {
     if (!items.length) { mount(body, state('empty', { title: 'Bientôt disponible', text: 'Les premières inspirations arrivent très vite.' })); return; }
-    const themes = [...new Set(items.map(i => i.theme).filter(Boolean))];
-    const theme = q.theme && themes.includes(q.theme) ? q.theme : '';
-    const shown = theme ? items.filter(i => i.theme === theme) : items;
-    mount(body, html`${themes.length > 1 ? html`<div class="chips" style="margin-bottom:14px"><a class="chip ${!theme ? 'on' : ''}" href="#/inspo">Tout</a>${themes.map(t => html`<a class="chip ${t === theme ? 'on' : ''}" href="#/inspo?theme=${encodeURIComponent(t)}">${t}</a>`)}</div>` : ''}<div class="masonry">${shown.map(i => html`<article class="pin">${i.image ? html`<img src="${i.image}" alt="${i.title}" loading="lazy">` : ''}
-      ${store.me ? html`<div class="tools"><button data-save="${i.id}" aria-label="Ajouter à un moodboard">${icon('plus')}</button></div>` : ''}
-      <div class="cap"><b>${i.title}</b>${i.theme ? html`<span class="tiny muted">${i.theme}</span>` : ''}${i.description ? html`<p class="small" style="margin:6px 0 0">${i.description}</p>` : ''}${i.credit ? html`<p class="tiny muted" style="margin:6px 0 0">© ${i.credit}</p>` : ''}</div></article>`)}</div>`);
-    $$('[data-save]', body).forEach(b => b.addEventListener('click', () => saveToBoard(Number(b.dataset.save), boards)));
+    const themes = [...new Set(items.map(i => i.theme || 'Inspirations'))];
+    const withImg = items.filter(i => i.image);
+    gallery(body, {
+      items: withImg, kind: 'inspo',
+      groups: themes.map(t => ({ key: t, label: t })),
+      groupOf: i => i.theme || 'Inspirations',
+      current: themes.includes(q.theme) ? q.theme : '',
+      onGroup: t => window.history.replaceState(null, '', `#/inspo${t ? '?theme=' + encodeURIComponent(t) : ''}`),
+    });
     return;
   }
   if (!store.me) { mount(body, state('login', { text: 'Connecte-toi pour créer tes moodboards.', action: html`<a class="btn" href="#/connexion?retour=%23%2Finspo%3Fonglet%3Dmoodboards">Se connecter</a>` })); return; }
@@ -47,15 +50,6 @@ export async function home(view, _p, q) {
     onMount(el, close) {
       bindVisOpts(el);
       el.querySelector('form').onsubmit = e => { e.preventDefault(); busy(e.submitter, async () => { const r = await post('/moodboards', formData(e.target)); close(); go(`/inspo/moodboard/${r.board.id}`); }, { errorEl: el.querySelector('.form-error') }); };
-    },
-  });
-}
-
-async function saveToBoard(inspoId, boards) {
-  modal('Ajouter à un moodboard', html`<div class="stack">${boards.length ? boards.map(b => html`<button class="opt" data-b="${b.id}">${icon(VIS[b.visibility][1], 'style="width:18px;height:18px"')}<span>${b.title}<small>${b.count} image(s) · ${VIS[b.visibility][0]}</small></span></button>`) : html`<p class="muted small">Tu n'as pas encore de moodboard.</p>`}
-    <a class="btn ghost" href="#/inspo?onglet=moodboards" data-close>${icon('plus')} Créer un moodboard</a></div>`, {
-    onMount(el, close) {
-      $$('[data-b]', el).forEach(b => b.onclick = () => busy(b, async () => { await post(`/moodboards/${b.dataset.b}/inspo`, { inspoId }); close(); toast('Ajoutée à ton moodboard ✦', 'ok'); }));
     },
   });
 }

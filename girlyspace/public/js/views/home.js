@@ -1,3 +1,4 @@
+import { MEDIA } from '../config.js';
 import { html, mount, icon } from '../ui.js';
 import { get } from '../api.js';
 import { store } from '../app.js';
@@ -28,9 +29,9 @@ export default async function home(view) {
         <span class="k" style="color:var(--bordeaux-rose)">Move</span><span class="t">Entraîne-toi</span><span class="d" style="opacity:1;color:var(--gris)">Séances maison et salle, programme sur mesure</span>
       </a>
       <a class="uni" href="#/nourish"><img src="/img/recipes/bowl-grec-au-poulet.jpg" alt="" loading="lazy"><span class="k">Nourish</span><span class="t">76 recettes</span><span class="d">Du monde entier, portions ajustables</span></a>
-      <a class="uni plain" href="#/beauty"><span class="k">Beauty</span><span class="t">Spots, onglerie & coiffures</span><span class="d">Les galeries GirlySpace</span></a>
-      <a class="uni plain" href="#/connect" style="background:linear-gradient(160deg,#A06275,#873F56)"><span class="k">Connect</span><span class="t">Ta communauté</span><span class="d">France, Sénégal, Royaume-Uni, Canada, Espagne</span></a>
-      <a class="uni plain" href="#/inspo" style="background:linear-gradient(160deg,#C79AA8,#9B5C70)"><span class="k">Inspo</span><span class="t">Moodboards</span><span class="d">Collectionne ce qui t'inspire</span></a>
+      <a class="uni" href="#/beauty" style="background:linear-gradient(160deg,#B98A73,#6E3B2E)"><img src="${MEDIA}/accueil/beauty.jpg" alt="" loading="lazy" style="object-position:center 35%"><span class="k">Beauty</span><span class="t">Spots, onglerie & coiffures</span><span class="d">Les galeries GirlySpace</span></a>
+      <a class="uni" href="#/connect" style="background:linear-gradient(160deg,#A06275,#873F56)"><img src="${MEDIA}/accueil/connect.jpg" alt="" loading="lazy" style="object-position:center 45%"><span class="k">Connect</span><span class="t">Ta communauté</span><span class="d">France, Sénégal, Royaume-Uni, Canada, Espagne</span></a>
+      <a class="uni" href="#/inspo" style="background:linear-gradient(160deg,#3B2A2F,#1E1417)"><img src="${MEDIA}/accueil/inspo.jpg" alt="" loading="lazy" style="object-position:center 55%"><span class="k">Inspo</span><span class="t">Moodboards</span><span class="d">Collectionne ce qui t'inspire</span></a>
       <a class="uni book" href="#/livre"><img src="/img/book-cover.jpg" alt="" loading="lazy" style="object-position:center 30%"><span class="k" style="color:var(--champagne)">Le livre</span><span class="t">Ce que le cœur <em style="font-style:italic;color:var(--champagne)">traverse</em></span><span class="d">Diara Touré</span></a>
     </div>
 

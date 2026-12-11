@@ -11,11 +11,12 @@ const router = express.Router();
 // Sections et catégories figées (aucune catégorie supplémentaire sans validation de la propriétaire)
 const BEAUTY = {
   spots: { label: 'Spots', categories: null },
-  onglerie: { label: 'Onglerie', categories: { french: 'French', carre: 'Carré', arrondie: 'Forme arrondie', amande: 'Forme amande', pointue: 'Forme pointue' } },
-  coiffures: { label: 'Coiffures', categories: { tresses: 'Tresses africaines', tissage: 'Tissage' } },
+  onglerie: { label: 'Onglerie', categories: { carre: 'Carré', amande: 'Amande', pointue: 'Pointue', arrondie: 'Arrondie', french: 'French', pieds: 'Pédicure' } },
+  coiffures: { label: 'Coiffures', categories: { tissage: 'Tissage', ponytail: 'Ponytails & chignons', tresses: 'Tresses africaines', naturels: 'Naturels & coupes courtes' } },
 };
-const beautyOut = b => ({ id: b.id, section: b.section, category: b.category, title: b.title, description: b.description, location: b.location, link: b.link, credit: b.credit, image: b.upload_id ? `/api/media/${b.upload_id}` : null, published: !!b.published });
-const inspoOut = i => ({ id: i.id, title: i.title, description: i.description, theme: i.theme, credit: i.credit, image: i.upload_id ? `/api/media/${i.upload_id}` : null, published: !!i.published });
+const imageOf = x => (x?.upload_id ? `/api/media/${x.upload_id}` : x?.image_url || null);
+const beautyOut = b => ({ id: b.id, section: b.section, category: b.category, title: b.title, description: b.description, location: b.location, link: b.link, credit: b.credit, image: imageOf(b), ratio: b.ratio || null, published: !!b.published });
+const inspoOut = i => ({ id: i.id, title: i.title, description: i.description, theme: i.theme, credit: i.credit, image: imageOf(i), ratio: i.ratio || null, published: !!i.published });
 
 router.get('/beauty', (req, res) => {
   const items = db.prepare('SELECT * FROM beauty_items WHERE published = 1 ORDER BY section, category, position, id').all();
@@ -32,8 +33,12 @@ const MAX_BOARDS = 50, MAX_ITEMS = 200;
 
 function itemOut(i) {
   if (i.upload_id) return { id: i.id, kind: 'photo', image: `/api/media/${i.upload_id}`, caption: i.caption, position: i.position };
+  if (i.beauty_id) {
+    const bt = db.prepare('SELECT * FROM beauty_items WHERE id = ?').get(i.beauty_id);
+    return { id: i.id, kind: 'beauty', beautyId: i.beauty_id, image: imageOf(bt), caption: i.caption || bt?.title || '', position: i.position };
+  }
   const insp = db.prepare('SELECT * FROM inspo_items WHERE id = ?').get(i.inspo_id);
-  return { id: i.id, kind: 'inspo', inspoId: i.inspo_id, image: insp?.upload_id ? `/api/media/${insp.upload_id}` : null, caption: i.caption || insp?.title || '', position: i.position };
+  return { id: i.id, kind: 'inspo', inspoId: i.inspo_id, image: imageOf(insp), caption: i.caption || insp?.title || '', position: i.position };
 }
 function boardOut(b, withItems) {
   const items = withItems ? db.prepare('SELECT * FROM moodboard_items WHERE board_id = ? ORDER BY position, id').all(b.id).map(itemOut) : undefined;
@@ -120,6 +125,16 @@ router.post('/moodboards/:id/inspo', requireAuth, (req, res) => {
   res.status(201).json({ board: boardOut(db.prepare('SELECT * FROM moodboards WHERE id = ?').get(b.id), true) });
 });
 
+router.post('/moodboards/:id/beauty', requireAuth, (req, res) => {
+  const b = ownBoard(req);
+  const bt = db.prepare('SELECT * FROM beauty_items WHERE id = ? AND published = 1').get(intId(req.body?.beautyId));
+  if (!bt) fail(404, 'Photo introuvable.');
+  if (db.prepare('SELECT 1 FROM moodboard_items WHERE board_id = ? AND beauty_id = ?').get(b.id, bt.id)) fail(409, 'Cette photo est déjà dans ce moodboard.');
+  db.prepare('INSERT INTO moodboard_items (board_id, beauty_id, position) VALUES (?, ?, ?)').run(b.id, bt.id, nextPosition(b.id));
+  touch(b.id);
+  res.status(201).json({ board: boardOut(db.prepare('SELECT * FROM moodboards WHERE id = ?').get(b.id), true) });
+});
+
 router.patch('/moodboards/:id/order', requireAuth, (req, res) => {
   const b = ownBoard(req);
   const ids = Array.isArray(req.body?.itemIds) ? req.body.itemIds.map(x => intId(x)) : fail(400, 'Ordre invalide.');
@@ -144,4 +159,4 @@ router.delete('/moodboards/:id/items/:itemId', requireAuth, (req, res) => {
   res.json({ board: boardOut(db.prepare('SELECT * FROM moodboards WHERE id = ?').get(b.id), true) });
 });
 
-module.exports = { router, BEAUTY, beautyOut, inspoOut };
+module.exports = { router, BEAUTY, beautyOut, inspoOut, imageOf };

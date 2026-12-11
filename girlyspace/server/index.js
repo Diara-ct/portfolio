@@ -13,11 +13,12 @@ function createApp() {
   const app = express();
   app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false);
   app.disable('x-powered-by');
+  const mediaOrigin = (() => { try { return new URL(require('./media').MEDIA_BASE).origin; } catch { return null; } })();
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
-        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'],
-        mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'"], connectSrc: ["'self'"], frameAncestors: ["'none'"], objectSrc: ["'none'"],
+        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:', ...(mediaOrigin ? [mediaOrigin] : [])],
+        mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'"], connectSrc: ["'self'", ...(mediaOrigin ? [mediaOrigin] : [])], frameAncestors: ["'none'"], objectSrc: ["'none'"],
         formAction: ["'self'", 'https://checkout.stripe.com', 'https://pay.wave.com'], upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
       },
     },

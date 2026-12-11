@@ -148,10 +148,11 @@ CREATE TABLE IF NOT EXISTS moodboard_items (
   board_id INTEGER NOT NULL REFERENCES moodboards(id) ON DELETE CASCADE,
   upload_id INTEGER REFERENCES uploads(id) ON DELETE CASCADE,
   inspo_id INTEGER REFERENCES inspo_items(id) ON DELETE CASCADE,
+  beauty_id INTEGER REFERENCES beauty_items(id) ON DELETE CASCADE,
   caption TEXT NOT NULL DEFAULT '',
   position INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK ((upload_id IS NULL) <> (inspo_id IS NULL))
+  CHECK ((upload_id IS NOT NULL) + (inspo_id IS NOT NULL) + (beauty_id IS NOT NULL) = 1)
 );
 CREATE TABLE IF NOT EXISTS recipes (
   slug TEXT PRIMARY KEY,
@@ -372,6 +373,31 @@ CREATE TABLE IF NOT EXISTS audit_log (
 // Migrations légères (bases créées avec une version précédente)
 const cols = t => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
 if (!cols('book_chapters').includes('kicker')) db.exec("ALTER TABLE book_chapters ADD COLUMN kicker TEXT NOT NULL DEFAULT ''");
+// Photos hébergées (stockage Supabase) : adresse de l'image au lieu d'un fichier envoyé
+for (const t of ['beauty_items', 'inspo_items']) if (!cols(t).includes('image_url')) db.exec(`ALTER TABLE ${t} ADD COLUMN image_url TEXT NOT NULL DEFAULT ''`);
+for (const t of ['beauty_items', 'inspo_items']) if (!cols(t).includes('ratio')) db.exec(`ALTER TABLE ${t} ADD COLUMN ratio REAL`);
+// Moodboards : on peut aussi y enregistrer une photo BEAUTY (reconstruction de la table pour la nouvelle contrainte)
+if (!cols('moodboard_items').includes('beauty_id')) {
+  db.pragma('foreign_keys = OFF');
+  db.transaction(() => {
+    db.exec(`CREATE TABLE moodboard_items_new (
+      id INTEGER PRIMARY KEY,
+      board_id INTEGER NOT NULL REFERENCES moodboards(id) ON DELETE CASCADE,
+      upload_id INTEGER REFERENCES uploads(id) ON DELETE CASCADE,
+      inspo_id INTEGER REFERENCES inspo_items(id) ON DELETE CASCADE,
+      beauty_id INTEGER REFERENCES beauty_items(id) ON DELETE CASCADE,
+      caption TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      CHECK ((upload_id IS NOT NULL) + (inspo_id IS NOT NULL) + (beauty_id IS NOT NULL) = 1)
+    );
+    INSERT INTO moodboard_items_new (id, board_id, upload_id, inspo_id, caption, position, created_at)
+      SELECT id, board_id, upload_id, inspo_id, caption, position, created_at FROM moodboard_items;
+    DROP TABLE moodboard_items;
+    ALTER TABLE moodboard_items_new RENAME TO moodboard_items;`);
+  })();
+  db.pragma('foreign_keys = ON');
+}
 if (!cols('communities').includes('cover')) db.exec("ALTER TABLE communities ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
 
 const getSetting = (key, fallback = null) => {

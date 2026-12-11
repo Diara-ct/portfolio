@@ -151,3 +151,10 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
 - **Mots de passe :** hachés avec bcrypt.
 - **Fichiers envoyés :** type vérifié par signature et nom aléatoire. Ils sont servis uniquement via `/api/media/:id`, avec contrôle des droits. Les moodboards privés restent privés, y compris leurs images.
 - **Données personnelles :** l'e-mail, l'e-mail de secours et le téléphone ne sont jamais publics. Aucun accès au carnet d'adresses.
+
+## Galeries photo (Beauty / Inspo)
+
+- Les photos sont hébergées dans le stockage **Supabase** (bucket public `galerie`, projet « girlyspace ») : elles ne sont **pas** dans ce dépôt.
+- `content/galerie/galerie.json` liste les photos (rubrique, catégorie, dimensions). Au démarrage, `seedGallery()` les ajoute une seule fois (réglage `gallery_version`).
+- Pour changer d'hébergement : variable `MEDIA_BASE_URL` (serveur) et `public/js/config.js` (couvertures de l'accueil).
+- Les membres peuvent enregistrer une photo dans un moodboard ou sur leur téléphone (feuille de partage iOS → « Enregistrer l'image »).

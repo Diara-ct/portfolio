@@ -1,11 +1,12 @@
 import { html, mount, icon, state } from '../ui.js';
 import { get } from '../api.js';
 import { pageHead } from '../app.js';
+import { gallery } from './gallery.js';
 
 const INTRO = {
   spots: 'Les adresses beauté sélectionnées par GirlySpace.',
-  onglerie: 'French, carré, arrondie, amande, pointue : des idées pour ta prochaine pose.',
-  coiffures: 'Tresses africaines et tissages pour t\'inspirer.',
+  onglerie: 'Carré, amande, pointue, arrondie, french et pédicure : des idées pour ta prochaine pose.',
+  coiffures: 'Tissages, ponytails, tresses africaines et coupes naturelles.',
 };
 const ICON = { spots: 'pin', onglerie: 'star', coiffures: 'heart' };
 
@@ -13,7 +14,7 @@ export async function home(view) {
   const { sections, items } = await get('/beauty');
   mount(view, html`<div class="wrap">
     ${pageHead('Beauty', { eyebrow: 'Beauté', sub: 'Une sélection éditoriale, réalisée et mise à jour par GirlySpace.' })}
-    <div class="grid g3">${Object.entries(sections).map(([k, s]) => {
+    <div class="grid g3">${Object.entries(sections).sort(([a], [b]) => items.filter(i => i.section === b).length - items.filter(i => i.section === a).length).map(([k, s]) => {
       const list = items.filter(i => i.section === k);
       const img = list.find(i => i.image)?.image;
       return html`<a class="card tile" href="#/beauty/${k}">
@@ -28,22 +29,24 @@ export async function home(view) {
 export async function section(view, [key], q) {
   const { sections, items } = await get('/beauty');
   const s = sections[key];
-  let cat = q.categorie && s.categories?.[q.categorie] ? q.categorie : '';
-  const draw = () => {
-    const list = items.filter(i => i.section === key && (!cat || i.category === cat));
-    mount(view, html`<div class="wrap">
-      ${pageHead(s.label, { eyebrow: 'Beauty', back: '#/beauty', sub: INTRO[key] })}
-      ${s.categories ? html`<div class="chips" id="cats"><button class="chip ${!cat ? 'on' : ''}" data-c="">Tout</button>${Object.entries(s.categories).map(([k, l]) => html`<button class="chip ${cat === k ? 'on' : ''}" data-c="${k}">${l}</button>`)}</div>` : ''}
-      <div class="section">${list.length ? html`<div class="masonry">${list.map(i => html`<article class="pin">
-          ${i.image ? html`<img src="${i.image}" alt="${i.title}" loading="lazy">` : ''}
-          <div class="cap"><b>${i.title}</b>${s.categories ? html`<span class="tag neutral" style="margin:4px 0">${s.categories[i.category] || ''}</span>` : ''}
-            ${i.description ? html`<p class="small" style="margin:6px 0 0">${i.description}</p>` : ''}
-            ${i.location ? html`<p class="small muted" style="margin:6px 0 0">${icon('pin', 'style="width:13px;height:13px;vertical-align:-2px"')} ${i.location}</p>` : ''}
-            ${i.link ? html`<a class="small" href="${i.link}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px">Voir le lien ↗</a>` : ''}
-            ${i.credit ? html`<p class="tiny muted" style="margin:6px 0 0">© ${i.credit}</p>` : ''}</div></article>`)}</div>`
-        : state('empty', { title: 'Bientôt disponible', text: 'Les publications de cette rubrique arrivent très vite.' })}</div>
-    </div>`);
-    view.querySelector('#cats')?.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; window.history.replaceState(null, '', `#/beauty/${key}${cat ? '?categorie=' + cat : ''}`); draw(); });
-  };
-  draw();
+  const list = items.filter(i => i.section === key && i.image);
+  const info = items.filter(i => i.section === key && !i.image);
+  mount(view, html`<div class="wrap">
+    ${pageHead(s.label, { eyebrow: 'Beauty', back: '#/beauty', sub: INTRO[key] })}
+    <div class="section" id="gal"></div>
+    ${info.length ? html`<div class="section stack">${info.map(i => html`<article class="card pad"><b>${i.title}</b>
+      ${i.description ? html`<p class="small" style="margin:6px 0 0">${i.description}</p>` : ''}
+      ${i.location ? html`<p class="small muted" style="margin:6px 0 0">${icon('pin', 'style="width:13px;height:13px;vertical-align:-2px"')} ${i.location}</p>` : ''}
+      ${i.link ? html`<a class="small" href="${i.link}" target="_blank" rel="noopener noreferrer">Voir le lien ↗</a>` : ''}</article>`)}</div>` : ''}
+  </div>`);
+  const gal = view.querySelector('#gal');
+  if (!list.length) { if (!info.length) mount(gal, state('empty', { title: 'Bientôt disponible', text: 'Les publications de cette rubrique arrivent très vite.' })); return; }
+  const cats = s.categories || {};
+  gallery(gal, {
+    items: list, kind: 'beauty',
+    groups: Object.entries(cats).map(([k, l]) => ({ key: k, label: l })).concat(s.categories ? [] : [{ key: '', label: s.label }]),
+    groupOf: i => (s.categories ? i.category : ''),
+    current: q.categorie && cats[q.categorie] ? q.categorie : '',
+    onGroup: c => window.history.replaceState(null, '', `#/beauty/${key}${c ? '?categorie=' + c : ''}`),
+  });
 }

@@ -430,3 +430,25 @@ test('stories : capture d\'écran signalée par l\'app iPhone → autrice préve
   assert.equal((await a.get('/stories')).body.groups.find(g => g.mine).stories[0].screenshots, 1);
   void ua;
 });
+
+test('galerie : photos importées (Supabase) et enregistrables dans un moodboard', async () => {
+  const a = client();
+  await register(a);
+  const beauty = (await a.get('/beauty')).body.items;
+  const nails = beauty.filter(i => i.section === 'onglerie');
+  assert.ok(nails.length > 50);
+  assert.match(nails[0].image, /^https:\/\/.+\/galerie\/photos\/beauty-onglerie-/);
+  assert.ok(nails[0].ratio > 0);
+  const inspo = (await a.get('/inspo')).body.items;
+  assert.ok(inspo.some(i => i.theme === 'Idées de stories'));
+  const board = (await a.post('/moodboards', { title: 'Ongles', visibility: 'private' })).body.board;
+  assert.equal((await a.post(`/moodboards/${board.id}/beauty`, { beautyId: nails[0].id })).status, 201);
+  assert.equal((await a.post(`/moodboards/${board.id}/beauty`, { beautyId: nails[0].id })).status, 409);
+  assert.equal((await a.post(`/moodboards/${board.id}/inspo`, { inspoId: inspo[0].id })).status, 201);
+  const b = (await a.get(`/moodboards/${board.id}`)).body.board;
+  assert.equal(b.items.length, 2);
+  assert.equal(b.items[0].kind, 'beauty');
+  assert.equal(b.items[0].image, nails[0].image);
+  const list = (await a.get('/moodboards')).body.boards;
+  assert.equal(list.find(x => x.id === board.id).cover, nails[0].image);
+});
