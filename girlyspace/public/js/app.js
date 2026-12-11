@@ -1,6 +1,7 @@
 // GirlySpace — application monopage (sans framework, sans étape de compilation).
 import { get, post } from './api.js';
 import { html, raw, icon, mount, state, toast, avatar, esc } from './ui.js';
+import { initFx, expectPage, dock } from './fx.js';
 
 export const store = { me: null, unread: 0, dmUnread: 0, listeners: new Set() };
 export function setMe(user) { store.me = user; document.body.dataset.owner = user?.role === 'owner' ? '1' : ''; renderChrome(); }
@@ -39,7 +40,9 @@ function renderChrome() {
       ${me.role === 'owner' ? html`<a class="nav ${currentPath().startsWith('/admin') ? 'on' : ''}" href="#/admin">${icon('shield')}<span>Administration</span></a>` : ''}
     ` : html`<a class="nav" href="#/connexion">${icon('user')}<span>Se connecter</span></a><a class="btn sm" style="margin:8px" href="#/inscription">Créer mon compte</a>`}
   `);
-  mount(document.getElementById('bottomnav'), html`${NAV.map(([h, ic, label]) => html`<a class="${isOn(h) ? 'on' : ''}" href="${h}" aria-label="${label}">${icon(ic)}<span>${label}</span></a>`)}`);
+  const bnav = document.getElementById('bottomnav');
+  mount(bnav, html`<span class="dock-ind" aria-hidden="true"></span>${NAV.map(([h, ic, label]) => html`<a class="${isOn(h) ? 'on' : ''}" href="${h}" aria-label="${label}">${icon(ic)}<span>${label}</span></a>`)}`);
+  dock(bnav, NAV.findIndex(([h]) => isOn(h)));
   mount(document.getElementById('topactions'), html`
     ${me ? html`
       <a class="iconbtn" href="#/recherche" aria-label="Rechercher une utilisatrice">${icon('search')}</a>
@@ -68,6 +71,7 @@ async function render() {
   for (const [re, loader] of routes) {
     const m = path.match(re);
     if (!m) continue;
+    expectPage();
     mount(view, state('loading'));
     window.scrollTo(0, 0);
     try {
@@ -173,6 +177,7 @@ route(/^\/admin(?:\/([\w-]+))?$/, vf('admin', 'view'));
 window.addEventListener('hashchange', render);
 document.addEventListener('click', e => { if (e.target.closest('[data-reload]')) render(); });
 
+initFx();
 (async function start() {
   try { const r = await get('/auth/me'); store.me = r.user; } catch { store.me = null; }
   setMe(store.me);
