@@ -46,6 +46,8 @@ function createApp() {
   app.use('/api/nourish', require('./routes/nourish').router);
   app.use('/api/move', require('./routes/move').router);
   app.use('/api/communities', require('./routes/community').router);
+  app.use('/api/stories', require('./routes/stories').router);
+  app.use('/api/dm', require('./routes/dm').router);
   app.use('/api/book', require('./routes/book').router);
   app.use('/api/shop', shop.router);
   app.use('/api/admin', require('./routes/admin').router);
@@ -63,6 +65,7 @@ function createApp() {
     let status = err.status || err.statusCode || 500;
     let message = err.message;
     if (err.code === 'LIMIT_FILE_SIZE') { status = 413; message = 'Fichier trop volumineux.'; }
+    else if (err.name === 'MulterError') { status = 400; message = 'Envoi de fichier invalide.'; }
     else if (err.type === 'entity.too.large') { status = 413; message = 'Contenu trop volumineux.'; }
     else if (err.type === 'entity.parse.failed') { status = 400; message = 'Requête invalide.'; }
     if (status >= 500) { console.error(err); message = 'Une erreur est survenue. Réessaie dans un instant.'; }

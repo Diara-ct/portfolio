@@ -54,11 +54,11 @@ function seedLaunchCodes() {
 }
 
 const COMMUNITIES = [
-  ['France', 'GirlySpace France', '🇫🇷', 'en France'],
-  ['Sénégal', 'GirlySpace Sénégal', '🇸🇳', 'au Sénégal'],
-  ['Royaume-Uni', 'GirlySpace Royaume-Uni', '🇬🇧', 'au Royaume-Uni'],
-  ['Canada', 'GirlySpace Canada', '🇨🇦', 'au Canada'],
-  ['Espagne', 'GirlySpace Espagne', '🇪🇸', 'en Espagne'],
+  ['France', 'GirlySpace France', '🇫🇷', 'en France', '/img/communities/france.jpg'],
+  ['Sénégal', 'GirlySpace Sénégal', '🇸🇳', 'au Sénégal', '/img/communities/senegal.jpg'],
+  ['Royaume-Uni', 'GirlySpace Royaume-Uni', '🇬🇧', 'au Royaume-Uni', '/img/communities/royaume-uni.jpg'],
+  ['Canada', 'GirlySpace Canada', '🇨🇦', 'au Canada', '/img/communities/canada.jpg'],
+  ['Espagne', 'GirlySpace Espagne', '🇪🇸', 'en Espagne', '/img/communities/espagne.jpg'],
 ];
 
 // Offres créées SANS prix et désactivées : la propriétaire fixe les prix avant toute mise en vente.
@@ -97,6 +97,12 @@ function seed() {
       const insC = db.prepare('INSERT OR IGNORE INTO communities (country, name, flag, description, position) VALUES (?, ?, ?, ?, ?)');
       COMMUNITIES.forEach(([country, name, flag, where], i) => insC.run(country, name, flag, `Le chat de groupe des membres GirlySpace ${where}.`, i));
       setSetting('seeded_communities', true);
+    }
+    // Photos de couverture fournies par la propriétaire (posées une seule fois, modifiables ensuite dans l'administration)
+    if (!getSetting('seeded_community_covers')) {
+      const setCover = db.prepare("UPDATE communities SET cover = ? WHERE lower(country) = lower(?) AND cover = ''");
+      COMMUNITIES.forEach(([country, , , , cover]) => setCover.run(cover, country));
+      setSetting('seeded_community_covers', true);
     }
 
     const insP = db.prepare('INSERT OR IGNORE INTO products (id, name, description, grants, position) VALUES (?, ?, ?, ?, ?)');

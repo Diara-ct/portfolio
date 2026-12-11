@@ -121,6 +121,13 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
   - Pour vendre dans l'app iOS, il faudra ajouter l'achat intégré, par exemple avec RevenueCat ou StoreKit.
 - **Fonctionnalités (règle 4.2).** Une app qui se contente d'afficher un site peut être refusée. GirlySpace comporte des fonctionnalités d'application (compte, suivi sportif, communautés, lecture), mais le risque n'est pas nul.
 
+## CONNECT : communautés, stories, messages privés
+
+- **Communautés** : une par pays, avec la photo du pays en couverture (`public/img/communities/`). Pour changer une photo : Administration → Communautés → « Photo ».
+- **Stories éphémères (24 h)** : une photo du moment et un selfie facultatif. Les photos sont redimensionnées sur le téléphone, ce qui supprime aussi les données GPS. La story est visible par toutes les membres connectées pendant 24 h. Après 24 h, elle est supprimée définitivement, fiche et fichiers compris. Les membres peuvent réagir avec ❤️ 🔥 😍 😂 👏 🥹. L'autrice voit qui a vu sa story et qui a réagi. Signalement possible : une story signalée 3 fois est masquée. Le blocage est respecté.
+- **Protection des photos** : les images ne sont jamais servies par une adresse publique ni mises en cache. Elles sont dessinées dans un canevas, ce qui supprime « Enregistrer l'image » et l'appui long. L'image se floute dès que l'application perd le focus, et le pseudo de la personne qui regarde est incrusté en filigrane. ⚠️ Aucune application, web ou iOS, ne peut empêcher techniquement une capture d'écran du téléphone. Ces mesures la découragent et la rendent traçable. Dans l'app iOS, on pourra ajouter un module natif pour détecter les captures et prévenir l'autrice.
+- **Messages privés** : uniquement entre amies (demande acceptée), et jamais s'il y a un blocage. On peut ajouter une membre depuis sa story ou depuis le chat de la communauté.
+
 ## Contenus
 
 - **Recettes :** `content/recipes/*.txt` (76). Le contenu culinaire n'est pas modifié sans ta validation, et chaque modification faite dans l'administration est journalisée.

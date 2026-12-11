@@ -2,7 +2,7 @@
 import { get, post } from './api.js';
 import { html, raw, icon, mount, state, toast, avatar, esc } from './ui.js';
 
-export const store = { me: null, unread: 0, listeners: new Set() };
+export const store = { me: null, unread: 0, dmUnread: 0, listeners: new Set() };
 export function setMe(user) { store.me = user; document.body.dataset.owner = user?.role === 'owner' ? '1' : ''; renderChrome(); }
 
 // ---------- Navigation ----------
@@ -22,6 +22,7 @@ function isOn(href) {
   const p = currentPath();
   const h = href.slice(1);
   if (h === '/') return p === '/';
+  if (h === '/connect' && p.startsWith('/messages')) return true;
   if (h === '/profil') return ['/profil', '/amies', '/notifications', '/recherche', '/inviter', '/boutique', '/u/'].some(x => p.startsWith(x));
   return p.startsWith(h);
 }
@@ -42,6 +43,7 @@ function renderChrome() {
   mount(document.getElementById('topactions'), html`
     ${me ? html`
       <a class="iconbtn" href="#/recherche" aria-label="Rechercher une utilisatrice">${icon('search')}</a>
+      <a class="iconbtn" href="#/messages" aria-label="Messages privés">${icon('message')}${store.dmUnread ? html`<span class="badge">${store.dmUnread > 9 ? '9+' : store.dmUnread}</span>` : ''}</a>
       <a class="iconbtn" href="#/notifications" aria-label="Notifications">${icon('bell')}${store.unread ? html`<span class="badge">${store.unread > 9 ? '9+' : store.unread}</span>` : ''}</a>
       ${me.role === 'owner' ? html`<a class="iconbtn" href="#/admin" aria-label="Administration">${icon('shield')}</a>` : ''}
     ` : html`<a class="btn sm ghost" href="#/connexion">Connexion</a>`}
@@ -50,7 +52,7 @@ function renderChrome() {
 
 async function refreshUnread() {
   if (!store.me) return;
-  try { const r = await get('/notifications'); store.unread = r.unread; renderChrome(); } catch { /* silencieux */ }
+  try { const r = await get('/notifications'); store.unread = r.unread; store.dmUnread = r.dmUnread || 0; renderChrome(); } catch { /* silencieux */ }
 }
 
 // ---------- Routeur ----------
@@ -150,6 +152,8 @@ route(/^\/inspo$/, vf('inspo', 'home'));
 route(/^\/inspo\/moodboard\/(\d+)$/, vf('inspo', 'board'));
 route(/^\/connect$/, vf('connect', 'home'));
 route(/^\/connect\/(\d+)$/, vf('connect', 'chat'));
+route(/^\/messages$/, vf('messages', 'inbox'));
+route(/^\/messages\/([\w.]+)$/, vf('messages', 'thread'));
 route(/^\/livre$/, vf('book', 'home'));
 route(/^\/livre\/lire$/, vf('book', 'reader'));
 route(/^\/profil$/, vf('profile', 'home'));

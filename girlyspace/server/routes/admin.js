@@ -225,6 +225,23 @@ router.patch('/communities/:id', (req, res) => {
   try { db.prepare('UPDATE communities SET country=?, name=?, flag=?, description=? WHERE id=?').run(f.country, f.name, f.flag, f.description, c.id); } catch (e) { dupCountry(e); }
   res.json({ ok: true });
 });
+// Photo de couverture de la communauté (ex. le drapeau du pays)
+const mediaId = cover => (/^\/api\/media\/(\d+)$/.exec(cover || '') || [])[1];
+router.post('/communities/:id/cover', uploader('image'), (req, res) => {
+  const c = db.prepare('SELECT * FROM communities WHERE id = ?').get(intId(req.params.id));
+  if (!c) fail(404, 'Communauté introuvable.');
+  const up = saveUpload(req.file, 'image', req.user.id, 'content');
+  db.prepare('UPDATE communities SET cover = ? WHERE id = ?').run(`/api/media/${up}`, c.id);
+  if (mediaId(c.cover)) deleteUpload(Number(mediaId(c.cover)));
+  res.json({ cover: `/api/media/${up}` });
+});
+router.delete('/communities/:id/cover', (req, res) => {
+  const c = db.prepare('SELECT * FROM communities WHERE id = ?').get(intId(req.params.id));
+  if (!c) fail(404, 'Communauté introuvable.');
+  db.prepare("UPDATE communities SET cover = '' WHERE id = ?").run(c.id);
+  if (mediaId(c.cover)) deleteUpload(Number(mediaId(c.cover)));
+  res.json({ cover: '' });
+});
 router.delete('/communities/:id', (req, res) => { db.prepare('DELETE FROM communities WHERE id = ?').run(intId(req.params.id)); res.json({ ok: true }); });
 
 // ---------- BEAUTY (galeries gérées uniquement par la propriétaire) ----------

@@ -40,7 +40,7 @@ export async function search(view, _p, q) {
   run(inp.value.trim());
 }
 
-const NOTIF_LINK = n => (n.type.startsWith('friend') && n.actor ? `#/u/${n.actor.username}` : n.type.startsWith('order') ? '#/commandes' : n.type === 'access_granted' ? '#/profil' : '#/');
+const NOTIF_LINK = n => (n.type.startsWith('friend') && n.actor ? `#/u/${n.actor.username}` : n.type.startsWith('order') ? '#/commandes' : n.type === 'access_granted' ? '#/profil' : n.type === 'story_reaction' ? '#/connect' : '#/');
 
 export async function notifications(view) {
   if (!requireLogin(view)) return;

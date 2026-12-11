@@ -18,7 +18,7 @@ function community(id) {
 router.get('/', (req, res) => {
   const rows = db.prepare('SELECT c.*, (SELECT COUNT(*) FROM community_members m WHERE m.community_id = c.id) AS members FROM communities c ORDER BY position, id').all();
   const mine = req.user ? new Set(db.prepare('SELECT community_id FROM community_members WHERE user_id = ?').all(req.user.id).map(r => r.community_id)) : new Set();
-  res.json({ communities: rows.map(c => ({ id: c.id, country: c.country, name: c.name, flag: c.flag, description: c.description, members: c.members, joined: mine.has(c.id) })) });
+  res.json({ communities: rows.map(c => ({ id: c.id, country: c.country, name: c.name, flag: c.flag, cover: c.cover, description: c.description, members: c.members, joined: mine.has(c.id) })) });
 });
 
 router.post('/:id/join', requireAuth, (req, res) => {

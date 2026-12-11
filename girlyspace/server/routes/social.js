@@ -105,7 +105,7 @@ router.delete('/friends/:userId', requireAuth, (req, res) => {
 });
 
 // ---------- Notifications ----------
-const NOTIF_TEXT = { friend_request: 't\'a envoyé une demande d\'amie', friend_accepted: 'a accepté ta demande d\'amie', order_paid: 'Ton paiement est confirmé', order_failed: 'Ton paiement n\'a pas abouti', access_granted: 'Un nouvel accès a été ajouté à ton compte' };
+const NOTIF_TEXT = { friend_request: 't\'a envoyé une demande d\'amie', friend_accepted: 'a accepté ta demande d\'amie', order_paid: 'Ton paiement est confirmé', order_failed: 'Ton paiement n\'a pas abouti', access_granted: 'Un nouvel accès a été ajouté à ton compte', story_reaction: 'a réagi à ta story' };
 router.get('/notifications', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 60').all(req.user.id);
   res.json({
@@ -114,6 +114,7 @@ router.get('/notifications', requireAuth, (req, res) => {
       return { id: n.id, type: n.type, read: !!n.read, date: n.created_at, actor, text: NOTIF_TEXT[n.type] || '', data: JSON.parse(n.data) };
     }),
     unread: rows.filter(n => !n.read).length,
+    dmUnread: db.prepare('SELECT COUNT(*) n FROM dm_messages WHERE (low_id = ? OR high_id = ?) AND sender_id <> ? AND read = 0').get(req.user.id, req.user.id, req.user.id).n,
   });
 });
 router.post('/notifications/read', requireAuth, (req, res) => {

@@ -23,8 +23,10 @@ function client(device = `device-${Math.random().toString(36).slice(2).padEnd(12
     const headers = { 'X-Device-Id': device };
     if (csrf) headers['X-GS'] = '1';
     if (cookie) headers.Cookie = cookie;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const r = await fetch(base + p, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+    const r = await fetch(base + p, { method, headers, body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined });
+    if (r.headers.get('content-type')?.startsWith('image/')) return { status: r.status, headers: r.headers, body: null };
     const set = r.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0];
     let json = null; try { json = await r.json(); } catch { /* */ }
@@ -305,4 +307,108 @@ test('livre : la conversion du manuscrit ne modifie aucun mot', () => {
   const orig = blocks.filter(x => ['p', 'sub', 'q', 'l', 'sign'].includes(x[0])).map(x => x[1]);
   const back = chapters.flatMap(c => c.pages.flatMap(p => p.split('\n\n'))).map(l => l.replace(/^(## |> |@@ |~ )/, ''));
   assert.deepEqual(back, orig);
+});
+
+const JPEG = fs.readFileSync(path.join(__dirname, '..', 'public', 'img', 'communities', 'canada.jpg'));
+const storyForm = (extra = {}) => {
+  const fd = new FormData();
+  fd.append('photo', new Blob([JPEG], { type: 'image/jpeg' }), 'p.jpg');
+  for (const [k, v] of Object.entries(extra)) fd.append(k, v);
+  return fd;
+};
+
+test('communautés : photos de couverture des 5 pays', async () => {
+  const { communities } = (await client().get('/communities')).body;
+  for (const k of ['france', 'senegal', 'royaume-uni', 'canada', 'espagne']) assert.ok(communities.some(c => c.cover === `/img/communities/${k}.jpg`), k);
+});
+
+test('stories : visibles 24 h par toutes, images protégées, réactions, signalement, blocage', async () => {
+  const a = client(), b = client(), c = client();
+  const ua = await register(a); const ub = await register(b); await register(c);
+  assert.equal((await client().get('/stories')).status, 401);
+  const bad = new FormData(); bad.append('photo', new Blob([Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')], { type: 'image/jpeg' }), 'x.jpg');
+  assert.equal((await a.post('/stories', bad)).status, 400);
+  const r = await a.post('/stories', storyForm({ caption: 'Mon café du matin' }));
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const id = r.body.story.id;
+  // visible par une autre membre, avec sa relation
+  const g = (await b.get('/stories')).body.groups.find(x => x.author.id === ua.id);
+  assert.ok(g && g.stories[0].caption === 'Mon café du matin' && g.author.relation === 'none');
+  assert.equal(g.stories[0].views, undefined);
+  // image servie sans cache, jamais aux personnes non connectées
+  const img = await b.get(`/stories/${id}/image/photo`);
+  assert.equal(img.status, 200);
+  assert.match(img.headers.get('cache-control'), /no-store/);
+  assert.equal((await client().get(`/stories/${id}/image/photo`)).status, 401);
+  const upId = require('../server/db').db.prepare('SELECT photo_upload_id p FROM stories WHERE id = ?').get(id).p;
+  assert.equal((await b.get(`/media/${upId}`)).status, 404); // jamais par l'URL de médias générique
+  // vue + réaction
+  await b.post(`/stories/${id}/view`);
+  assert.equal((await b.post(`/stories/${id}/react`, { emoji: '🔥' })).body.emoji, '🔥');
+  assert.equal((await b.post(`/stories/${id}/react`, { emoji: '💩' })).status, 400);
+  assert.equal((await a.post(`/stories/${id}/react`, { emoji: '🔥' })).status, 400);
+  const mine = (await a.get('/stories')).body.groups.find(x => x.mine).stories[0];
+  assert.equal(mine.views, 1);
+  assert.deepEqual(mine.reactions, [{ emoji: '🔥', n: 1 }]);
+  assert.equal((await a.get(`/stories/${id}/activity`)).body.viewers[0].emoji, '🔥');
+  assert.equal((await b.get(`/stories/${id}/activity`)).status, 404);
+  assert.ok((await a.get('/notifications')).body.notifications.some(n => n.type === 'story_reaction'));
+  // blocage : la story disparaît pour la personne bloquée
+  await c.post('/blocks', { userId: ua.id });
+  assert.ok(!(await c.get('/stories')).body.groups.some(x => x.author.id === ua.id));
+  assert.equal((await c.get(`/stories/${id}/image/photo`)).status, 404);
+  // suppression par une autre : refusée ; par l'autrice : OK
+  assert.equal((await b.del(`/stories/${id}`)).status, 403);
+  assert.equal((await a.del(`/stories/${id}`)).status, 200);
+  assert.equal((await b.get(`/stories/${id}/image/photo`)).status, 404);
+  void ub;
+});
+
+test('stories : expiration après 24 h (base et fichiers supprimés)', async () => {
+  const a = client(); await register(a);
+  const id = (await a.post('/stories', storyForm())).body.story.id;
+  const { db } = require('../server/db');
+  const up = db.prepare('SELECT photo_upload_id p FROM stories WHERE id = ?').get(id).p;
+  const file = db.prepare('SELECT file_name f FROM uploads WHERE id = ?').get(up).f;
+  db.prepare("UPDATE stories SET expires_at = datetime('now', '-1 minute') WHERE id = ?").run(id);
+  assert.equal((await a.get(`/stories/${id}/image/photo`)).status, 404);
+  await a.get('/stories');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM stories WHERE id = ?').get(id).n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM uploads WHERE id = ?').get(up).n, 0);
+  assert.ok(!fs.existsSync(path.join(DATA, 'uploads', file)));
+});
+
+test('stories : masquées après 3 signalements', async () => {
+  const a = client(); await register(a);
+  const id = (await a.post('/stories', storyForm())).body.story.id;
+  for (let i = 0; i < 3; i++) { const x = client(); await register(x); assert.equal((await x.post(`/stories/${id}/report`, { reason: 'contenu inapproprié' })).status, 201); }
+  const v = client(); await register(v);
+  assert.equal((await v.get(`/stories/${id}/image/photo`)).status, 404);
+});
+
+test('messages privés : uniquement entre amies, jamais en cas de blocage', async () => {
+  const a = client(), b = client(), c = client();
+  const ua = await register(a), ub = await register(b), uc = await register(c);
+  assert.equal((await a.post(`/dm/${ub.username}`, { body: 'Coucou' })).status, 403);
+  await a.post('/friends/request', { userId: ub.id });
+  await b.post(`/friends/${ua.id}/accept`);
+  const s = await a.post(`/dm/${ub.username}`, { body: 'Coucou ✦' });
+  assert.equal(s.status, 201);
+  assert.equal((await b.get('/notifications')).body.dmUnread, 1);
+  const inbox = (await b.get('/dm')).body;
+  assert.equal(inbox.conversations[0].user.id, ua.id);
+  assert.equal(inbox.conversations[0].unread, 1);
+  const t = (await b.get(`/dm/${ua.username}`)).body;
+  assert.equal(t.messages[0].body, 'Coucou ✦');
+  assert.equal(t.canWrite, true);
+  assert.equal((await b.get('/notifications')).body.dmUnread, 0);
+  // une tierce personne ne voit rien de la conversation
+  assert.equal((await c.get('/dm')).body.conversations.length, 0);
+  assert.equal((await c.get(`/dm/${ua.username}`)).body.messages.length, 0);
+  assert.equal((await c.del(`/dm/messages/${s.body.message.id}`)).status, 404);
+  // blocage : plus d'accès
+  await b.post('/blocks', { userId: ua.id });
+  assert.equal((await a.get(`/dm/${ub.username}`)).status, 404);
+  assert.equal((await a.post(`/dm/${ub.username}`, { body: 'Tu es là ?' })).status, 404);
+  void uc;
 });

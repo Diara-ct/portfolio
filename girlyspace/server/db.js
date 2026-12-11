@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS communities (
   country TEXT NOT NULL COLLATE NOCASE,
   name TEXT NOT NULL,
   flag TEXT NOT NULL DEFAULT '',
+  cover TEXT NOT NULL DEFAULT '',  -- photo de couverture (drapeau du pays)
   description TEXT NOT NULL DEFAULT '',
   position INTEGER NOT NULL DEFAULT 0
 );
@@ -308,6 +309,49 @@ CREATE TABLE IF NOT EXISTS access_codes (
   redeemed_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+-- Stories éphémères (24 h) : photo principale + selfie facultatif, façon « instantané du quotidien »
+CREATE TABLE IF NOT EXISTS stories (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  community_id INTEGER REFERENCES communities(id) ON DELETE SET NULL,
+  photo_upload_id INTEGER NOT NULL,
+  selfie_upload_id INTEGER,
+  caption TEXT NOT NULL DEFAULT '',
+  hidden INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS stories_exp ON stories (expires_at);
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (story_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS story_reactions (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (story_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS story_reports (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (story_id, reporter_id)
+);
+-- Messages privés entre amies (low_id < high_id identifie la conversation)
+CREATE TABLE IF NOT EXISTS dm_messages (
+  id INTEGER PRIMARY KEY,
+  low_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  high_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  read INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS dm_pair ON dm_messages (low_id, high_id, id);
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   user_id INTEGER,
@@ -320,6 +364,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
 // Migrations légères (bases créées avec une version précédente)
 const cols = t => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
 if (!cols('book_chapters').includes('kicker')) db.exec("ALTER TABLE book_chapters ADD COLUMN kicker TEXT NOT NULL DEFAULT ''");
+if (!cols('communities').includes('cover')) db.exec("ALTER TABLE communities ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
 
 const getSetting = (key, fallback = null) => {
   const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);

@@ -1,19 +1,26 @@
 import { html, mount, icon, state, toast, modal, busy, confirmDialog, avatar, fmtTime, fmtDate, $$ } from '../ui.js';
 import { get, post, del } from '../api.js';
 import { store, pageHead, errorState, requireLogin } from '../app.js';
+import { storyBar } from './stories.js';
 
 export async function home(view) {
   const { communities } = await get('/communities');
+  const cover = c => (c.cover ? html`<img src="${c.cover}" alt="" loading="lazy">` : html`<span class="cc-flag" aria-hidden="true">${c.flag}</span>`);
   mount(view, html`<div class="wrap">
-    ${pageHead('Connect', { eyebrow: 'Communauté', sub: 'Une communauté par pays, un chat de groupe ouvert à toutes les membres, sans hiérarchie.' })}
-    ${communities.length ? html`<div class="grid g3">${communities.map(c => html`<div class="card pad stack" style="gap:10px">
-      <div class="row" style="gap:12px"><span style="font-size:38px;line-height:1" aria-hidden="true">${c.flag}</span><div><h3>${c.name}</h3><span class="small muted">${c.members} membre${c.members > 1 ? 's' : ''}</span></div></div>
-      <p class="small muted" style="margin:0">${c.description}</p>
-      <div class="row">${c.joined ? html`<a class="btn sm" href="#/connect/${c.id}">${icon('connect')} Ouvrir le chat</a><button class="btn ghost sm" data-leave="${c.id}">Quitter</button>`
-        : store.me ? html`<button class="btn sm" data-join="${c.id}">Rejoindre</button>` : html`<a class="btn sm" href="#/connexion?retour=%23%2Fconnect">Se connecter pour rejoindre</a>`}</div>
-    </div>`)}</div>` : state('empty', { title: 'Aucune communauté pour le moment' })}
-    <p class="tiny muted section">Respecte les autres membres. Tu peux bloquer une personne ou signaler un message à tout moment ; un message signalé par plusieurs membres est automatiquement masqué.</p>
+    ${pageHead('Connect', { eyebrow: 'Communauté', sub: 'Une communauté par pays, des stories éphémères pour partager ton quotidien, et des conversations privées entre amies.',
+      actions: store.me ? html`<a class="btn soft sm" href="#/messages">${icon('message')} Messages${store.dmUnread ? html` <span class="badge-dot">${store.dmUnread}</span>` : ''}</a>` : '' })}
+    <section class="story-zone" id="stories"></section>
+    <h2 class="section" style="margin-bottom:14px">Les communautés</h2>
+    ${communities.length ? html`<div class="cgrid">${communities.map(c => html`<article class="ccard">
+      <a class="cc-ph" href="${c.joined ? `#/connect/${c.id}` : `#/connect/${c.id}`}" aria-label="${c.name}">${cover(c)}</a>
+      <div class="cc-body"><span class="cc-eyebrow">${c.flag} ${c.country}</span><h3>${c.name}</h3>
+        <span class="cc-meta">${c.members} membre${c.members > 1 ? 's' : ''}${c.joined ? ' · tu en fais partie' : ''}</span>
+        <div class="row" style="gap:8px;margin-top:10px">${c.joined ? html`<a class="btn light sm" href="#/connect/${c.id}">${icon('connect')} Ouvrir le chat</a><button class="btn glass sm" data-leave="${c.id}">Quitter</button>`
+          : store.me ? html`<button class="btn light sm" data-join="${c.id}">Rejoindre</button>` : html`<a class="btn light sm" href="#/connexion?retour=%23%2Fconnect">Se connecter pour rejoindre</a>`}</div>
+      </div></article>`)}</div>` : state('empty', { title: 'Aucune communauté pour le moment' })}
+    <p class="tiny muted section">Respecte les autres membres. Tu peux bloquer une personne ou signaler un message ou une story à tout moment ; un contenu signalé par plusieurs membres est automatiquement masqué. Les stories disparaissent définitivement après 24 h.</p>
   </div>`);
+  if (store.me) storyBar(view.querySelector('#stories'), { communities });
   $$('[data-join]', view).forEach(b => b.onclick = () => busy(b, async () => { await post(`/communities/${b.dataset.join}/join`); location.hash = `#/connect/${b.dataset.join}`; }));
   $$('[data-leave]', view).forEach(b => b.onclick = async () => { if (await confirmDialog('Quitter la communauté', 'Tu ne verras plus les messages de ce chat. Tu pourras le rejoindre à nouveau.', { ok: 'Quitter' })) busy(b, async () => { await post(`/communities/${b.dataset.leave}/leave`); home(view); }); });
 }
@@ -31,12 +38,14 @@ export async function chat(view, [id]) {
   const c = communities.find(x => String(x.id) === id);
   if (!c) { mount(view, html`<div class="wrap">${state('empty', { title: 'Communauté introuvable' })}</div>`); return; }
   if (!c.joined) {
-    mount(view, html`<div class="wrap narrow">${pageHead(c.name, { back: '#/connect' })}<div class="card pad stack center"><span style="font-size:48px">${c.flag}</span><p>${c.description}</p><button class="btn" id="join">Rejoindre la communauté</button></div></div>`);
+    mount(view, html`<div class="wrap narrow">${pageHead(c.name, { back: '#/connect' })}<div class="chero big">${c.cover ? html`<img src="${c.cover}" alt="">` : ''}<div class="chero-in"><span class="cc-eyebrow">${c.flag} ${c.country}</span><h2>${c.name}</h2><p>${c.description}</p><button class="btn light" id="join">Rejoindre la communauté</button></div></div></div>`);
     view.querySelector('#join').onclick = e => busy(e.currentTarget, async () => { await post(`/communities/${c.id}/join`); chat(view, [id]); });
     return;
   }
   mount(view, html`<div class="wrap">
-    ${pageHead(`${c.flag} ${c.name}`, { back: '#/connect', eyebrow: `${c.members} membre${c.members > 1 ? 's' : ''}` })}
+    <a class="row small" href="#/connect" style="gap:4px;font-weight:500;margin-bottom:12px">${icon('back', 'style="width:16px;height:16px"')} Retour</a>
+    <div class="chero">${c.cover ? html`<img src="${c.cover}" alt="">` : ''}<div class="chero-in"><span class="cc-eyebrow">${c.flag} ${c.country} · ${c.members} membre${c.members > 1 ? 's' : ''}</span><h1>${c.name}</h1></div></div>
+    <section class="story-zone in-chat" id="stories"></section>
     <div class="card chat"><div class="chat-list" id="list" aria-live="polite">${state('loading')}</div>
       <form class="chat-form" id="f"><textarea class="input" name="body" rows="1" maxlength="1000" placeholder="Écris un message…" aria-label="Message" required style="resize:none"></textarea><button class="btn" aria-label="Envoyer">${icon('send')}</button></form></div>
   </div>`);
@@ -49,7 +58,7 @@ export async function chat(view, [id]) {
   const render = (stick) => {
     const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
     let day = '';
-    mount(list, msgs.length ? html`${more ? html`<button class="btn ghost sm" id="older" style="align-self:center">Messages précédents</button>` : ''}${msgs.map(m => { const d = fmtDate(m.date, { weekday: 'long', day: 'numeric', month: 'long' }); const sep = d !== day; day = d; return html`${sep ? html`<div class="tiny muted center" style="margin:6px 0">${d}</div>` : ''}${bubble(m)}`; })}`
+    mount(list, msgs.length ? html`${more ? html`<button class="btn ghost sm" id="older" style="align-self:center">Messages précédents</button>` : ''}${msgs.map(m => { const d = fmtDate(m.date, { weekday: 'long', day: 'numeric', month: 'long' }); const sep = d !== day; day = d; return html`${sep ? html`<div class="chat-day"><span>${d}</span></div>` : ''}${bubble(m)}`; })}`
       : state('empty', { title: 'Aucun message', text: 'Lance la conversation ✦' }));
     if (stick || nearBottom) list.scrollTop = list.scrollHeight;
     list.querySelector('#older')?.addEventListener('click', async e => {
@@ -70,6 +79,7 @@ export async function chat(view, [id]) {
     } catch (e) { if (!lastId) mount(list, errorState(e)); }
     if (alive) timer = setTimeout(poll, document.hidden ? 15000 : 4000);
   };
+  storyBar(view.querySelector('#stories'), { community: c.id, communities });
   await poll();
   const form = view.querySelector('#f');
   const ta = form.body;
@@ -88,7 +98,7 @@ export async function chat(view, [id]) {
     const b = e.target.closest('[data-more]'); if (!b) return;
     const m = msgs.find(x => String(x.id) === b.dataset.more);
     modal('Message', html`<div class="menu-list card">${m.mine ? html`<button data-a="delete">${icon('trash')} Supprimer mon message</button>`
-      : html`<a href="#/u/${m.author.username}" data-close>${icon('user')} Voir le profil</a><button data-a="report">${icon('flag')} Signaler le message</button><button data-a="block">${icon('ban')} Bloquer ${m.author.name}</button>`}</div>`, {
+      : html`<a href="#/u/${m.author.username}" data-close>${icon('user')} Voir le profil · ajouter en amie</a><a href="#/messages/${m.author.username}" data-close>${icon('message')} Message privé</a><button data-a="report">${icon('flag')} Signaler le message</button><button data-a="block">${icon('ban')} Bloquer ${m.author.name}</button>`}</div>`, {
       onMount(el, close) {
         el.querySelector('[data-a=delete]')?.addEventListener('click', ev => busy(ev.currentTarget, async () => { await del(`/communities/messages/${m.id}`); msgs = msgs.filter(x => x.id !== m.id); close(); render(false); }));
         el.querySelector('[data-a=report]')?.addEventListener('click', () => { close(); reportDialog('Signaler le message', reason => post(`/communities/messages/${m.id}/report`, { reason })); });

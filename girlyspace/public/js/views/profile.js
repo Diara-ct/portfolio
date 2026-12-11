@@ -105,7 +105,7 @@ export async function security(view) {
 export function friendButtons(u) {
   switch (u.relation) {
     case 'self': return '';
-    case 'friends': return html`<span class="tag ok">${icon('check', 'style="width:12px;height:12px"')} Amies</span><button class="btn ghost sm" data-rel="remove" data-uid="${u.id}">Retirer</button>`;
+    case 'friends': return html`<span class="tag ok">${icon('check', 'style="width:12px;height:12px"')} Amies</span><a class="btn sm" href="#/messages/${u.username}">${icon('message')} Écrire</a><button class="btn ghost sm" data-rel="remove" data-uid="${u.id}">Retirer</button>`;
     case 'sent': return html`<button class="btn soft sm" data-rel="cancel" data-uid="${u.id}" title="Annuler la demande">Demande envoyée</button>`;
     case 'received': return html`<button class="btn sm" data-rel="accept" data-uid="${u.id}">Accepter</button><button class="btn ghost sm" data-rel="decline" data-uid="${u.id}">Refuser</button>`;
     case 'blocked': return html`<span class="tag neutral">Bloquée</span>`;
