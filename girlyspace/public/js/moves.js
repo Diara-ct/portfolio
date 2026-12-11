@@ -7,7 +7,7 @@ const MAT = { type: 'mat', x: 15, w: 210 };
 
 // Planche haute (bras tendus) : chevilles en (40,196), épaules au-dessus des mains
 const PLANK_HI = { hip: [113, 161], t: 64, ankF: [40, 194], ankB: [42, 194], fF: 25, fB: 25, handF: [160, 192], handB: [156, 192], h: -5 };
-const QUAD = { hip: [92, 150], t: 88, ankF: [50, 197], ankB: [54, 197], fF: -90, fB: -90, handF: [142, 197], handB: [138, 197], kn: -1, h: 5 };
+const QUAD = { hip: [92, 150], t: 88, ankF: [50, 197], ankB: [54, 197], fF: -90, fB: -90, handF: [143, 199], handB: [139, 199], kn: 1, h: 5 };
 const LYING = { hip: [118, 194], t: -92, h: 2, ankF: [150, 198], ankB: [146, 198], handF: [92, 197], handB: [96, 197], el: 1, fF: 90, fB: 90 };
 
 export const MOVES = {
@@ -38,8 +38,8 @@ export const MOVES = {
     view: 'front', focus: ['glutes', 'adductors'],
     props: [{ type: 'kettlebell', at: 'haL', layer: 'front' }],
     frames: [
-      { at: [120], lL: 22, kL: 22, lR: 22, kR: 22, aL: 14, eL: 14, aR: 14, eR: 14, label: 'Pieds écartés, pointes vers l’extérieur' },
-      { at: [120], lL: 62, kL: 8, lR: 62, kR: 8, aL: 14, eL: 14, aR: 14, eR: 14, label: 'Descends genoux vers l’extérieur', hold: .35 },
+      { at: [120], lL: 22, kL: 22, lR: 22, kR: 22, aL: -17, eL: -17, aR: -17, eR: -17, label: 'Pieds écartés, pointes vers l’extérieur' },
+      { at: [120], lL: 62, kL: 8, lR: 62, kR: 8, aL: -17, eL: -17, aR: -17, eR: -17, label: 'Descends genoux vers l’extérieur', hold: .35 },
     ],
   },
   lunge: {
@@ -59,10 +59,10 @@ export const MOVES = {
   },
   stepup: {
     focus: ['glutes', 'quads'],
-    props: [{ type: 'box', x: 140, w: 56, h: 40 }],
+    props: [{ type: 'box', x: 140, w: 56, h: 30 }],
     frames: [
-      P({ hip: [118, 120], t: 12, ankF: [160, 158], ankB: [114, 198], handF: [124, 120], handB: [118, 120], label: 'Pied entier sur la marche' }),
-      P({ hip: [156, 80], t: 2, ankF: [160, 158], ankB: [150, 146], kn: 1, handF: [160, 80], handB: [154, 80], label: 'Pousse dans le talon et monte', hold: .3 }),
+      P({ hip: [118, 122], t: 12, ankF: [160, 168], ankB: [114, 198], handF: [124, 120], handB: [118, 120], label: 'Pied entier sur la marche' }),
+      P({ hip: [156, 90], t: 2, ankF: [160, 168], ankB: [150, 156], kn: 1, handF: [160, 90], handB: [154, 90], label: 'Pousse dans le talon et monte', hold: .3 }),
     ],
   },
   rdl: {
@@ -101,24 +101,24 @@ export const MOVES = {
     focus: ['glutes'],
     props: [MAT],
     frames: [
-      { hip: [102, 192], t: -94, h: 4, ankF: [142, 198], ankB: [138, 198], handF: [80, 198], handB: [84, 198], el: 1, label: 'Allongée, pieds à plat' },
-      { hip: [106, 162], t: -122, h: 32, ankF: [142, 198], ankB: [138, 198], handF: [84, 198], handB: [88, 198], el: 1, label: 'Monte le bassin, serre les fessiers', hold: .5 },
+      { hip: [102, 192], t: -94, h: 4, ankF: [142, 198], ankB: [138, 198], handF: [98, 199], handB: [100, 199], el: 1, label: 'Allongée, pieds à plat' },
+      { hip: [106, 162], t: -122, h: 32, ankF: [142, 198], ankB: [138, 198], handF: [108, 199], handB: [110, 199], el: 1, label: 'Monte le bassin, serre les fessiers', hold: .5 },
     ],
   },
   pushup: {
     focus: ['chest', 'triceps'],
     props: [MAT],
     frames: [
-      { ...PLANK_HI, el: 1, label: 'Corps aligné, gainage serré' },
-      { ...PLANK_HI, hip: [120, 181], t: 79, el: 1, label: 'Descends la poitrine vers le sol', hold: .3 },
+      { ...PLANK_HI, el: -1, label: 'Corps aligné, gainage serré' },
+      { ...PLANK_HI, hip: [120, 181], t: 79, el: -1, label: 'Descends la poitrine vers le sol', hold: .3 },
     ],
   },
   pushupknees: {
     focus: ['chest', 'triceps'],
     props: [MAT],
     frames: [
-      { hip: [114, 174], t: 58, ankF: [52, 172], ankB: [54, 172], kn: 1, fF: 160, fB: 160, handF: [160, 194], handB: [156, 194], el: 1, h: -5, label: 'Sur les genoux, dos droit' },
-      { hip: [118, 186], t: 76, ankF: [52, 172], ankB: [54, 172], kn: 1, fF: 160, fB: 160, handF: [160, 194], handB: [156, 194], el: 1, h: -5, label: 'Fléchis les coudes', hold: .3 },
+      { hip: [114, 174], t: 58, ankF: [52, 172], ankB: [54, 172], kn: 1, fF: 160, fB: 160, handF: [160, 194], handB: [156, 194], el: -1, h: -5, label: 'Sur les genoux, dos droit' },
+      { hip: [118, 186], t: 76, ankF: [52, 172], ankB: [54, 172], kn: 1, fF: 160, fB: 160, handF: [160, 194], handB: [156, 194], el: -1, h: -5, label: 'Fléchis les coudes', hold: .3 },
     ],
   },
   plank: {
@@ -157,8 +157,8 @@ export const MOVES = {
     focus: ['core'],
     props: [MAT],
     frames: [
-      { ...LYING, hip: [120, 194], ankF: [198, 192], ankB: [196, 192], label: 'Jambes tendues, bas du dos au sol' },
-      { ...LYING, hip: [120, 194], ankF: [128, 114], ankB: [126, 114], kn: -1, label: 'Monte les jambes à la verticale', hold: .3 },
+      { ...LYING, hip: [120, 194], handF: [112, 199], handB: [114, 199], ankF: [200, 195], ankB: [199, 195], kn: -1, label: 'Jambes tendues, bas du dos au sol' },
+      { ...LYING, hip: [120, 194], handF: [112, 199], handB: [114, 199], ankF: [128, 114], ankB: [126, 114], kn: -1, label: 'Monte les jambes à la verticale', hold: .3 },
     ],
   },
   deadbug: {
@@ -173,8 +173,8 @@ export const MOVES = {
     focus: ['core', 'back'],
     props: [MAT],
     frames: [
-      { ...QUAD, label: 'À quatre pattes, dos plat' },
-      { ...QUAD, handF: [196, 144], ankB: [12, 146], kn: -1, label: 'Allonge bras et jambe opposés', hold: .5 },
+      { ...QUAD, hip: [102, 150], ankF: [60, 197], ankB: [64, 197], handF: [153, 199], handB: [149, 199], label: 'À quatre pattes, dos plat' },
+      { ...QUAD, hip: [102, 150], ankF: [60, 197], handF: [206, 144], handB: [149, 199], ankB: [22, 146], label: 'Allonge bras et jambe opposés', hold: .5 },
     ],
   },
   kickback: {
@@ -197,15 +197,16 @@ export const MOVES = {
     view: 'front', focus: ['abductors'],
     props: [{ type: 'loop', a: 'anL', b: 'anR' }],
     frames: [
-      { at: [120], lL: 4, kL: 4, lR: 4, kR: 4, aL: 30, eL: 60, aR: 30, eR: 60, label: 'Élastique aux chevilles, gainée' },
-      { at: [120], lL: 4, kL: 4, lR: 34, kR: 34, aL: 30, eL: 60, aR: 30, eR: 60, label: 'Écarte la jambe sur le côté', hold: .35 },
+      { at: [120], lL: 4, kL: 4, lR: 4, kR: 4, aL: 40, eL: -50, aR: 40, eR: -50, label: 'Élastique aux chevilles, gainée' },
+      { at: [120], lL: 4, kL: 4, lR: 34, kR: 34, aL: 40, eL: -50, aR: 40, eR: -50, label: 'Écarte la jambe sur le côté', hold: .35 },
     ],
   },
   adduction: {
     view: 'front', focus: ['adductors'],
+    props: [{ type: 'band', at: 'anR', to: [206, 199] }],
     frames: [
-      { at: [120], lL: 4, kL: 4, lR: 28, kR: 28, aL: 30, eL: 60, aR: 30, eR: 60, label: 'Jambe ouverte, buste stable' },
-      { at: [120], lL: 4, kL: 4, lR: -8, kR: -8, aL: 30, eL: 60, aR: 30, eR: 60, label: 'Ramène la jambe vers l’intérieur', hold: .35 },
+      { at: [120], lL: 4, kL: 4, lR: 28, kR: 28, aL: 40, eL: -50, aR: 40, eR: -50, label: 'Jambe ouverte, buste stable' },
+      { at: [120], lL: 4, kL: 4, lR: -8, kR: -8, aL: 40, eL: -50, aR: 40, eR: -50, label: 'Ramène la jambe vers l’intérieur', hold: .35 },
     ],
   },
   calfraise: {
@@ -232,8 +233,8 @@ export const MOVES = {
   squatjump: {
     focus: ['glutes', 'quads'],
     frames: [
-      P({ hip: [92, 158], t: 40, ankF: [122, 198], ankB: [118, 198], handF: [104, 160], handB: [102, 160], label: 'Squat, bras en arrière', d: .45, hold: .1 }),
-      P({ hip: [114, 96], t: 0, ankF: [118, 180], ankB: [114, 180], fF: 55, fB: 55, handF: [124, 16], handB: [120, 16], label: 'Saute en poussant fort', d: .45, hold: .05 }),
+      P({ hip: [92, 158], t: 40, ankF: [122, 198], ankB: [118, 198], handF: [86, 142], handB: [84, 142], label: 'Squat, bras en arrière', d: .45, hold: .1 }),
+      P({ hip: [114, 108], t: 0, ankF: [118, 189], ankB: [114, 189], fF: 55, fB: 55, handF: [122, 13], handB: [118, 13], label: 'Saute en poussant fort', d: .45, hold: .05 }),
     ],
   },
   burpee: {
@@ -327,7 +328,7 @@ export const MOVES = {
   },
   overheadext: {
     focus: ['triceps'],
-    props: [{ type: 'dumbbell', at: 'haF', vertical: true, layer: 'front' }],
+    props: [{ type: 'dumbbell', at: 'haF', vertical: true, dy: 9, layer: 'front' }],
     frames: [
       P({ handF: null, handB: null, sF: 172, eF: -18, sB: 170, eB: -20, label: 'Coudes vers le plafond' }),
       P({ handF: null, handB: null, sF: 172, eF: -186, sB: 170, eB: -188, label: 'Tends les bras', hold: .3 }),
@@ -458,16 +459,16 @@ export const MOVES = {
     focus: ['back', 'core'],
     props: [MAT],
     frames: [
-      { hip: [124, 196], t: -90, h: -4, hF: 92, kF: 92, hB: 92, kB: 92, fF: 180, fB: 180, handF: [76, 198], handB: [74, 198], el: 1, label: 'À plat ventre, mains sous les épaules', d: 1.2 },
-      { hip: [124, 196], t: -64, h: -16, hF: 92, kF: 92, hB: 92, kB: 92, fF: 180, fB: 180, handF: [84, 198], handB: [82, 198], el: 1, label: 'Ouvre la poitrine, épaules basses', d: 1.2, hold: 1 },
+      { hip: [104, 194], t: 90, h: 8, hF: -90, kF: -90, hB: -90, kB: -90, fF: -90, fB: -90, handF: [146, 201], handB: [142, 201], el: -1, label: 'À plat ventre, mains sous les épaules', d: 1.2 },
+      { hip: [96, 194], t: 62, h: -14, hF: -90, kF: -90, hB: -90, kB: -90, fF: -90, fB: -90, handF: [150, 201], handB: [146, 201], el: -1, label: 'Ouvre la poitrine, épaules basses', d: 1.2, hold: 1 },
     ],
   },
   superman: {
     focus: ['back', 'glutes'],
     props: [MAT],
     frames: [
-      { hip: [124, 196], t: -90, h: -4, hF: 92, kF: 92, hB: 92, kB: 92, fF: 180, fB: 180, sF: -88, eF: -88, sB: -88, eB: -88, label: 'À plat ventre, bras devant' },
-      { hip: [124, 196], t: -80, h: -8, hF: 100, kF: 100, hB: 100, kB: 100, fF: 180, fB: 180, sF: -100, eF: -100, sB: -100, eB: -100, label: 'Décolle bras et jambes', hold: .5 },
+      { hip: [104, 194], t: 90, h: 8, hF: -90, kF: -90, hB: -90, kB: -90, fF: -90, fB: -90, sF: 92, eF: 92, sB: 92, eB: 92, label: 'À plat ventre, bras devant' },
+      { hip: [104, 194], t: 80, h: 4, hF: -100, kF: -100, hB: -100, kB: -100, fF: -100, fB: -100, sF: 104, eF: 104, sB: 104, eB: 104, label: 'Décolle bras et jambes', hold: .5 },
     ],
   },
   twist: {
@@ -489,7 +490,7 @@ export const MOVES = {
   },
   wallsit: {
     focus: ['quads'],
-    props: [{ type: 'box', x: 40, w: 14, h: 190 }],
+    props: [{ type: 'box', x: 40, w: 20, h: 190 }],
     frames: [
       { hip: [72, 158], t: 0, ankF: [112, 198], ankB: [108, 198], handF: [104, 152], handB: [100, 152], label: 'Dos contre le mur, genoux à 90°', d: 1.5 },
       { hip: [72, 157], t: 0, ankF: [112, 198], ankB: [108, 198], handF: [104, 151], handB: [100, 151], label: 'Tiens la position, respire', d: 1.5 },
