@@ -5,14 +5,16 @@ services:
     runtime: docker
     rootDir: girlyspace
     dockerfilePath: ./Dockerfile
-    plan: starter
+    # Offre gratuite : idéale pour tester. Les données (comptes, messages…) sont effacées à chaque redémarrage
+    # et le site se met en veille après 15 min sans visite. Pour ouvrir aux membres : passer en « starter »
+    # et ajouter un disque persistant (Disks → mount path /data, 1 Go) dans le tableau de bord Render.
+    plan: free
     region: frankfurt
     healthCheckPath: /api/health
-    disk:
-      name: girlyspace-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
+      # Manuscrit complet : le déposer en « Secret File » (manuscrit.json) dans Render, puis garder cette valeur
+      - key: BOOK_MANUSCRIPT
+        value: /etc/secrets/manuscrit.json
       - key: OWNER_EMAIL
         sync: false
       - key: PUBLIC_URL

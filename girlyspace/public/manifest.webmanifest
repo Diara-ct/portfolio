@@ -3,7 +3,7 @@
   "short_name": "GirlySpace",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5EFE9",
+  "background_color": "#F7EDE4",
   "theme_color": "#581F32",
   "lang": "fr",
   "icons": [
@@ -17,6 +17,21 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
+  ],
+  "id": "/",
+  "scope": "/",
+  "description": "Move, Nourish, Beauty, Connect, Inspo et le livre « Ce que le cœur traverse ».",
+  "orientation": "portrait",
+  "categories": [
+    "lifestyle",
+    "health",
+    "fitness"
   ]
 }

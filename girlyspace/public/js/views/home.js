@@ -4,6 +4,7 @@ import { get } from '../api.js';
 import { store } from '../app.js';
 import { mountDemo } from '../anim.js';
 import { MOVES } from '../moves.js';
+import { shouldSuggest, later } from '../pwa.js';
 
 export default async function home(view) {
   const me = store.me;
@@ -21,6 +22,11 @@ export default async function home(view) {
       </div>
       <div class="art"><img src="/img/cover.jpg" alt="GirlySpace"></div>
     </section>
+    ${shouldSuggest() ? html`<a class="install-cta" href="#/installer" id="inst">
+      <img src="/img/apple-touch-icon.png" alt="">
+      <span><b>Installe GirlySpace</b><small>Sur ton écran d'accueil, comme une vraie app</small></span>
+      <span class="btn sm light">Installer</span>
+      <button class="x" data-later aria-label="Plus tard">${icon('x')}</button></a>` : ''}
 
     <div class="section-head section"><div><span class="eyebrow">Les univers</span><h2>Explore GirlySpace</h2></div></div>
     <div class="universes">
@@ -39,6 +45,7 @@ export default async function home(view) {
       <div class="stack" style="gap:4px"><h3>Rejoins GirlySpace</h3><p class="muted small" style="margin:0">Crée ton compte pour suivre ton programme, sauvegarder tes recettes et rejoindre ta communauté.</p></div>
       <a class="btn" href="#/inscription">${icon('star')} Créer mon compte</a></div>`}
   </div>`);
+  view.querySelector('[data-later]')?.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); later(); e.currentTarget.closest('.install-cta').remove(); });
   const demo = mountDemo(document.getElementById('uni-demo'), MOVES.squat, { alt: 'Démonstration de squat' });
   document.querySelector('#uni-demo .demo-cap')?.remove();
   document.getElementById('uni-demo').style.background = 'transparent';

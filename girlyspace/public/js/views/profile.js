@@ -1,3 +1,4 @@
+import { isInstalled } from '../pwa.js';
 import { html, mount, icon, state, toast, busy, confirmDialog, formData, avatar, themeColors, modal, $$ } from '../ui.js';
 import { get, post, patch, del, upload } from '../api.js';
 import { store, setMe, pageHead, requireLogin, go } from '../app.js';
@@ -33,6 +34,7 @@ export async function home(view) {
       <a href="#/nourish/courses">${icon('cart')} Liste de courses</a>
       <a href="#/commandes">${icon('gift')} Mes achats et accès</a>
       <a href="#/code">${icon('key')} J'ai un code d'accès</a>
+      ${isInstalled() ? '' : html`<a href="#/installer">${icon('download')} Installer l'app sur mon téléphone</a>`}
       <a href="#/profil/securite">${icon('shield')} Sécurité et confidentialité</a>
       ${me.role === 'owner' ? html`<a href="#/admin">${icon('settings')} Administration</a>` : ''}
       <button id="logout">${icon('logout')} Se déconnecter</button>

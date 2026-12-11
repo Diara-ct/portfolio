@@ -2,6 +2,7 @@
 import { get, post } from './api.js';
 import { html, raw, icon, mount, state, toast, avatar, esc } from './ui.js';
 import { initFx, expectPage, dock } from './fx.js';
+import { initPwa } from './pwa.js';
 
 export const store = { me: null, unread: 0, dmUnread: 0, listeners: new Set() };
 export function setMe(user) { store.me = user; document.body.dataset.owner = user?.role === 'owner' ? '1' : ''; renderChrome(); }
@@ -172,12 +173,14 @@ route(/^\/boutique$/, vf('shop', 'home'));
 route(/^\/paiement$/, vf('shop', 'payment'));
 route(/^\/code$/, vf('shop', 'code'));
 route(/^\/commandes$/, vf('shop', 'orders'));
+route(/^\/installer$/, v('install'));
 route(/^\/admin(?:\/([\w-]+))?$/, vf('admin', 'view'));
 
 window.addEventListener('hashchange', render);
 document.addEventListener('click', e => { if (e.target.closest('[data-reload]')) render(); });
 
 initFx();
+initPwa();
 (async function start() {
   try { const r = await get('/auth/me'); store.me = r.user; } catch { store.me = null; }
   setMe(store.me);
