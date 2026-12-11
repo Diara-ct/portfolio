@@ -42,6 +42,7 @@ function createApp() {
     next();
   });
   app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.get('/api/health', (req, res) => res.json({ ok: true }));
 
   app.use('/api/auth', auth.router);
   app.use('/api/nourish', require('./routes/nourish').router);

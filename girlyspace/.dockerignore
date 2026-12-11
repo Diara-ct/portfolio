@@ -1,0 +1,11 @@
+node_modules
+data
+data*
+content/private
+ios
+resources
+native
+scripts
+test
+*.mp4
+.git

@@ -158,3 +158,10 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
 - `content/galerie/galerie.json` liste les photos (rubrique, catégorie, dimensions). Au démarrage, `seedGallery()` les ajoute une seule fois (réglage `gallery_version`).
 - Pour changer d'hébergement : variable `MEDIA_BASE_URL` (serveur) et `public/js/config.js` (couvertures de l'accueil).
 - Les membres peuvent enregistrer une photo dans un moodboard ou sur leur téléphone (feuille de partage iOS → « Enregistrer l'image »).
+
+## Mise en ligne (Render)
+
+1. Créer un compte sur render.com, puis **New → Blueprint** et choisir ce dépôt : `render.yaml` (à la racine) crée le service `girlyspace` (offre Starter + disque persistant de 1 Go pour la base et les photos envoyées).
+2. Renseigner dans le tableau de bord : `OWNER_EMAIL` (le compte inscrit avec cet e-mail devient administratrice), `PUBLIC_URL` (adresse du site), les clés Stripe / Wave et, si besoin, `GS_LAUNCH_CODES` et l'envoi d'e-mails (`SMTP_URL`, `MAIL_FROM`).
+3. Une fois en ligne : s'inscrire avec l'e-mail propriétaire, puis **Administration → Livre → Importer le manuscrit**, et fixer les prix dans **Administration → Offres**.
+4. Webhooks : Stripe → `https://<adresse>/api/webhooks/stripe`, Wave → `https://<adresse>/api/webhooks/wave`.

@@ -1,0 +1,33 @@
+# Mise en ligne de GirlySpace sur Render (Blueprint). Les valeurs « sync: false » se saisissent dans le tableau de bord.
+services:
+  - type: web
+    name: girlyspace
+    runtime: docker
+    rootDir: girlyspace
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    healthCheckPath: /api/health
+    disk:
+      name: girlyspace-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: OWNER_EMAIL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: GS_LAUNCH_CODES
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: WAVE_API_KEY
+        sync: false
+      - key: WAVE_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
