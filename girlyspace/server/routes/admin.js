@@ -25,7 +25,7 @@ router.get('/overview', (req, res) => {
     waveToValidate: n("SELECT COUNT(*) n FROM orders WHERE status = 'awaiting_validation'"),
     openReports: n("SELECT COUNT(*) n FROM reports WHERE status = 'open'"),
     revenue: db.prepare("SELECT currency, SUM(amount) total FROM orders WHERE status = 'paid' GROUP BY currency").all(),
-    providers: { stripe: !!process.env.STRIPE_SECRET_KEY, stripeWebhook: !!process.env.STRIPE_WEBHOOK_SECRET, wave: !!process.env.WAVE_API_KEY, waveWebhook: !!process.env.WAVE_WEBHOOK_SECRET, mail: !!process.env.SMTP_URL },
+    providers: { stripe: !!(process.env.STRIPE_SECRET_KEY || process.env.KEY_STRIPE), stripeWebhook: !!process.env.STRIPE_WEBHOOK_SECRET, wave: !!process.env.WAVE_API_KEY, waveWebhook: !!process.env.WAVE_WEBHOOK_SECRET, mail: !!process.env.SMTP_URL },
     unpricedProducts: n('SELECT COUNT(*) n FROM products WHERE price_eur_cents IS NULL AND price_xof IS NULL'),
     bookChapters: n('SELECT COUNT(*) n FROM book_chapters'),
   });

@@ -12,7 +12,8 @@ const { grant, accessSummary, AREAS } = require('../access');
 const router = express.Router();
 
 let stripe = null;
-if (process.env.STRIPE_SECRET_KEY) stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || process.env.KEY_STRIPE; // les deux noms sont acceptés
+if (STRIPE_KEY) stripe = require('stripe')(STRIPE_KEY);
 const waveEnabled = () => !!process.env.WAVE_API_KEY;
 const waveNumber = () => getSetting('wave_number', '+221 78 511 95 81');
 const publicUrl = req => process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;

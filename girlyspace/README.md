@@ -30,7 +30,7 @@ Le compte créé avec l'adresse `OWNER_EMAIL` est automatiquement **propriétair
 | `PUBLIC_URL` | Adresse publique du site, par exemple `https://girlyspace.app`. Sert aux retours de paiement et aux liens d'invitation. |
 | `DATA_DIR` | Dossier de la base SQLite et des fichiers envoyés. Défaut : `./data`. À placer sur un **disque persistant** et à sauvegarder. |
 | `PORT`, `TRUST_PROXY`, `NODE_ENV` | Port d'écoute ; `TRUST_PROXY=1` derrière un hébergeur ; `NODE_ENV=production` en production. |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Paiement par carte (Stripe Checkout). |
+| `STRIPE_SECRET_KEY` (ou `KEY_STRIPE`), `STRIPE_WEBHOOK_SECRET` | Paiement par carte (Stripe Checkout). Une clé restreinte `rk_live_` suffit : Checkout Sessions en écriture, PaymentIntents en lecture. |
 | `WAVE_API_KEY`, `WAVE_WEBHOOK_SECRET` | Paiement Wave automatique (API marchande Wave, en XOF). |
 | `SMTP_URL`, `MAIL_FROM` | Envoi des e-mails de réinitialisation du mot de passe. |
 | `GS_LAUNCH_CODES` | Codes de lancement à 6 chiffres, séparés par des virgules. Ils sont créés au démarrage, une seule fois. |
