@@ -1,0 +1,110 @@
+'use strict';
+// Initialisation idempotente du contenu : n'écrase jamais ce que la propriétaire a modifié dans l'administration.
+const { db, getSetting, setSetting } = require('./db');
+const { loadAll } = require('./content/recipes');
+const { EXERCISES } = require('./content/exercises');
+const { SESSIONS } = require('./content/sessions');
+const { fromBlocks } = require('./content/book');
+const { sha256 } = require('./util');
+const fs = require('fs');
+const path = require('path');
+
+// Livre : l'extrait gratuit (avant-propos + chapitre 1) est versionné ; le manuscrit complet ne l'est JAMAIS
+// (dépôt public). Il est lu depuis content/private/manuscrit.json (ou BOOK_MANUSCRIPT) s'il est présent sur le serveur,
+// ou importé par la propriétaire depuis l'administration.
+const EXTRAIT = path.join(__dirname, '..', 'content', 'book', 'extrait.json');
+const MANUSCRIT = process.env.BOOK_MANUSCRIPT || path.join(__dirname, '..', 'content', 'private', 'manuscrit.json');
+
+/** Remplace les chapitres par ceux du manuscrit (texte repris à l'identique). */
+function importManuscript(blocks, source) {
+  const { meta, chapters } = fromBlocks(blocks);
+  db.transaction(() => {
+    db.prepare('DELETE FROM reading_progress').run();
+    db.prepare('DELETE FROM book_chapters').run();
+    const ins = db.prepare('INSERT INTO book_chapters (part, kicker, title, pages, is_free, position) VALUES (?, ?, ?, ?, ?, ?)');
+    chapters.forEach((c, i) => ins.run(c.part, c.kicker, c.title, JSON.stringify(c.pages), c.free ? 1 : 0, i));
+    const cur = getSetting('book', BOOK_META);
+    setSetting('book', { ...cur, title: meta.title || cur.title, author: meta.author || cur.author, parts: meta.parts.length ? meta.parts : cur.parts, chapterCount: chapters.filter(c => c.kicker).length || cur.chapterCount });
+    setSetting('book_source', source);
+  })();
+  return { chapters: chapters.length, free: chapters.filter(c => c.free).length, pages: chapters.reduce((n, c) => n + c.pages.length, 0) };
+}
+
+function seedBook() {
+  if (!getSetting('book')) setSetting('book', BOOK_META);
+  const source = getSetting('book_source');
+  if (source === 'manuscrit' || source === 'admin') return;
+  if (fs.existsSync(MANUSCRIT)) {
+    const r = importManuscript(JSON.parse(fs.readFileSync(MANUSCRIT, 'utf8')), 'manuscrit');
+    console.log(`[livre] manuscrit importé : ${r.chapters} chapitres, ${r.pages} pages`);
+  } else if (source !== 'extrait') importManuscript(JSON.parse(fs.readFileSync(EXTRAIT, 'utf8')), 'extrait');
+}
+
+// Codes de lancement : fournis par variable d'environnement (jamais dans le dépôt), créés une seule fois.
+// GS_LAUNCH_CODES="123456,234567,…"  GS_LAUNCH_PRODUCT=girlyspace-integral (par défaut)
+function seedLaunchCodes() {
+  const list = String(process.env.GS_LAUNCH_CODES || '').split(/[\s,;]+/).filter(c => /^\d{6}$/.test(c));
+  if (!list.length) return;
+  const product = process.env.GS_LAUNCH_PRODUCT || 'girlyspace-integral';
+  if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(product)) return console.error(`[codes] offre inconnue : ${product}`);
+  const ins = db.prepare("INSERT OR IGNORE INTO access_codes (code_hash, hint, product_id, label) VALUES (?, ?, ?, 'Codes de lancement')");
+  let added = 0;
+  for (const c of list) added += ins.run(sha256(`gs-code:${c}`), c.slice(-2), product).changes;
+  if (added) console.log(`[codes] ${added} code(s) de lancement ajouté(s)`);
+}
+
+const COMMUNITIES = [
+  ['France', 'GirlySpace France', '🇫🇷', 'en France'],
+  ['Sénégal', 'GirlySpace Sénégal', '🇸🇳', 'au Sénégal'],
+  ['Royaume-Uni', 'GirlySpace Royaume-Uni', '🇬🇧', 'au Royaume-Uni'],
+  ['Canada', 'GirlySpace Canada', '🇨🇦', 'au Canada'],
+  ['Espagne', 'GirlySpace Espagne', '🇪🇸', 'en Espagne'],
+];
+
+// Offres créées SANS prix et désactivées : la propriétaire fixe les prix avant toute mise en vente.
+const PRODUCTS = [
+  ['livre', 'Le livre « Ce que le cœur traverse »', 'Lecture intégrale dans l\'application, sur ordinateur ou mobile.', ['book']],
+  ['nourish', 'NOURISH', 'La bibliothèque complète de 76 recettes, portions ajustables et liste de courses.', ['nourish']],
+  ['move-maison', 'MOVE — Maison', 'Les 14 séances à domicile et le programme personnalisé à la maison.', ['move_home']],
+  ['move-salle', 'MOVE — Salle', 'Les 15 séances en salle et le programme personnalisé en salle.', ['move_gym']],
+  ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison et salle.', ['book', 'nourish', 'move_home', 'move_gym']],
+];
+
+// Texte de présentation et extrait gratuit : repris à l'identique de la page du livre créée avec l'autrice.
+const BOOK_META = {
+  title: 'Ce que le cœur traverse',
+  author: 'Diara Touré',
+  tagline: 'Un livre de réflexions sur l\'amour, l\'attachement, l\'amitié, la solitude, le pardon et l\'amour de soi. Pour mettre des mots sur ce que l\'on traverse.',
+  presentationTitle: 'Il y a des choses que l\'on traverse sans savoir les expliquer',
+  presentation: 'Des rencontres qui nous marquent, des liens auxquels on s\'attache, des amitiés que l\'on pensait durables, des déceptions que l\'on n\'avait pas vues venir. Ce livre est une invitation à mettre des mots sur tout cela, et à se retrouver un peu au fil des pages.',
+  quote: 'Parce que chacun, à sa manière, traverse quelque chose.',
+  parts: ['Partie I — L’amour et ses illusions', 'Partie II — Quand ça fait mal', 'Partie III — L’amitié, cet autre amour', 'Partie IV — Ce qu’on traverse', 'Partie V — Se retrouver'],
+  chapterCount: 24,
+};
+
+function seed() {
+  db.transaction(() => {
+    const insR = db.prepare('INSERT OR IGNORE INTO recipes (slug, category, data, position) VALUES (?, ?, ?, ?)');
+    for (const r of loadAll()) insR.run(r.slug, r.category, JSON.stringify(r), r.position);
+
+    const insE = db.prepare('INSERT OR IGNORE INTO exercises (id, data, position) VALUES (?, ?, ?)');
+    EXERCISES.forEach((e, i) => insE.run(e.id, JSON.stringify(e), i));
+
+    const insS = db.prepare('INSERT OR IGNORE INTO workout_sessions (id, place, data, position) VALUES (?, ?, ?, ?)');
+    SESSIONS.forEach((s, i) => insS.run(s.id, s.place, JSON.stringify(s), i));
+
+    if (!getSetting('seeded_communities')) {
+      const insC = db.prepare('INSERT OR IGNORE INTO communities (country, name, flag, description, position) VALUES (?, ?, ?, ?, ?)');
+      COMMUNITIES.forEach(([country, name, flag, where], i) => insC.run(country, name, flag, `Le chat de groupe des membres GirlySpace ${where}.`, i));
+      setSetting('seeded_communities', true);
+    }
+
+    const insP = db.prepare('INSERT OR IGNORE INTO products (id, name, description, grants, position) VALUES (?, ?, ?, ?, ?)');
+    PRODUCTS.forEach(([id, name, desc, grants], i) => insP.run(id, name, desc, JSON.stringify(grants), i));
+
+  })();
+  seedBook();
+  seedLaunchCodes();
+}
+
+module.exports = { seed, importManuscript };

@@ -1,0 +1,79 @@
+'use strict';
+const path = require('path');
+const express = require('express');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+const { HttpError } = require('./util');
+const { seed } = require('./seed');
+const auth = require('./auth');
+const shop = require('./routes/shop');
+
+function createApp() {
+  seed();
+  const app = express();
+  app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false);
+  app.disable('x-powered-by');
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:'],
+        mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'"], connectSrc: ["'self'"], frameAncestors: ["'none'"], objectSrc: ["'none'"],
+        formAction: ["'self'", 'https://checkout.stripe.com', 'https://pay.wave.com'], upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+  }));
+
+  // Webhooks : corps brut pour vérifier les signatures (avant le parseur JSON)
+  app.post('/api/webhooks/stripe', express.raw({ type: 'application/json', limit: '1mb' }), shop.stripeWebhook);
+  app.post('/api/webhooks/wave', express.raw({ type: 'application/json', limit: '1mb' }), shop.waveWebhook);
+
+  // Le manuscrit du livre (import par la propriétaire) dépasse la limite habituelle
+  const jsonSmall = express.json({ limit: '200kb' }), jsonBook = express.json({ limit: '5mb' });
+  app.use((req, res, next) => (req.path === '/api/admin/book/import' ? jsonBook : jsonSmall)(req, res, next));
+  app.use(cookieParser());
+  app.use(auth.loadUser);
+
+  // Protection CSRF : toute requête d'écriture doit porter l'en-tête X-GS (impossible à ajouter depuis un autre site sans CORS)
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    if (req.get('x-gs') !== '1') return next(new HttpError(403, 'Requête refusée.', 'csrf'));
+    next();
+  });
+  app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+  app.use('/api/auth', auth.router);
+  app.use('/api/nourish', require('./routes/nourish').router);
+  app.use('/api/move', require('./routes/move').router);
+  app.use('/api/communities', require('./routes/community').router);
+  app.use('/api/book', require('./routes/book').router);
+  app.use('/api/shop', shop.router);
+  app.use('/api/admin', require('./routes/admin').router);
+  app.use('/api', require('./routes/content').router);
+  app.use('/api', require('./routes/social').router);
+  app.get('/api/home', (req, res) => res.json({ home: require('./db').getSetting('home', {}) }));
+  app.use('/api', (req, res, next) => next(new HttpError(404, 'Ressource introuvable.')));
+
+  const pub = path.join(__dirname, '..', 'public');
+  app.use(express.static(pub, { index: false, maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
+  app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(pub, 'index.html')));
+
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, req, res, next) => {
+    let status = err.status || err.statusCode || 500;
+    let message = err.message;
+    if (err.code === 'LIMIT_FILE_SIZE') { status = 413; message = 'Fichier trop volumineux.'; }
+    else if (err.type === 'entity.too.large') { status = 413; message = 'Contenu trop volumineux.'; }
+    else if (err.type === 'entity.parse.failed') { status = 400; message = 'Requête invalide.'; }
+    if (status >= 500) { console.error(err); message = 'Une erreur est survenue. Réessaie dans un instant.'; }
+    res.status(status).json({ error: message, code: err.code && typeof err.code === 'string' && !err.code.startsWith('LIMIT') && !err.code.startsWith('SQLITE') ? err.code : undefined, area: err.area });
+  });
+  return app;
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  createApp().listen(port, () => console.log(`GirlySpace prêt sur http://localhost:${port}`));
+}
+
+module.exports = { createApp };
