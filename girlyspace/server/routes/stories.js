@@ -52,6 +52,7 @@ function shape(s, me) {
     myReaction: db.prepare('SELECT emoji FROM story_reactions WHERE story_id = ? AND user_id = ?').get(s.id, me)?.emoji || null,
     reactions: mine ? reactions : undefined,
     views: mine ? db.prepare('SELECT COUNT(*) n FROM story_views WHERE story_id = ?').get(s.id).n : undefined,
+    screenshots: mine ? db.prepare('SELECT COUNT(*) n FROM story_screenshots WHERE story_id = ?').get(s.id).n : undefined,
   };
 }
 
@@ -131,9 +132,23 @@ router.get('/:id/activity', requireAuth, (req, res) => {
   const s = visibleStory(req.params.id, req.user);
   if (s.user_id !== req.user.id) fail(404, 'Introuvable.');
   const blocked = blockedSet(req.user.id);
-  const viewers = db.prepare(`SELECT u.*, r.emoji FROM story_views v JOIN users u ON u.id = v.user_id
-    LEFT JOIN story_reactions r ON r.story_id = v.story_id AND r.user_id = v.user_id WHERE v.story_id = ? ORDER BY r.emoji IS NULL, u.username`).all(s.id);
-  res.json({ viewers: viewers.filter(u => !blocked.has(u.id)).map(u => ({ ...publicUser(u), emoji: u.emoji })) });
+  const viewers = db.prepare(`SELECT u.*, r.emoji, sc.n AS shots FROM users u
+    LEFT JOIN story_views v ON v.user_id = u.id AND v.story_id = ?
+    LEFT JOIN story_reactions r ON r.story_id = ? AND r.user_id = u.id
+    LEFT JOIN story_screenshots sc ON sc.story_id = ? AND sc.user_id = u.id
+    WHERE v.user_id IS NOT NULL OR sc.user_id IS NOT NULL
+    ORDER BY sc.n IS NULL, r.emoji IS NULL, u.username`).all(s.id, s.id, s.id);
+  res.json({ viewers: viewers.filter(u => !blocked.has(u.id)).map(u => ({ ...publicUser(u), emoji: u.emoji, screenshots: u.shots || 0 })) });
+});
+
+// Capture d'écran signalée par l'app iPhone : enregistrée et l'autrice est prévenue (une notification par personne et par story).
+router.post('/:id/screenshot', requireAuth, rateLimit('shot', 60, 3600e3, r => r.user.id), (req, res) => {
+  const s = visibleStory(req.params.id, req.user);
+  if (s.user_id === req.user.id) return res.json({ ok: true });
+  const had = db.prepare('SELECT 1 FROM story_screenshots WHERE story_id = ? AND user_id = ?').get(s.id, req.user.id);
+  db.prepare('INSERT INTO story_screenshots (story_id, user_id) VALUES (?, ?) ON CONFLICT(story_id, user_id) DO UPDATE SET n = n + 1').run(s.id, req.user.id);
+  if (!had) notify(s.user_id, 'story_screenshot', req.user.id, {});
+  res.json({ ok: true, notified: true });
 });
 
 router.delete('/:id', requireAuth, (req, res) => {

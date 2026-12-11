@@ -334,6 +334,14 @@ CREATE TABLE IF NOT EXISTS story_reactions (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   PRIMARY KEY (story_id, user_id)
 );
+-- Captures d'écran détectées par l'app iPhone (l'autrice est prévenue)
+CREATE TABLE IF NOT EXISTS story_screenshots (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  n INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (story_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS story_reports (
   story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
   reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

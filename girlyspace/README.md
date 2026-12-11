@@ -105,8 +105,11 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
    npm install
    npx cap add ios
    npx cap sync ios
+   npm run ios:native
    npx cap open ios
    ```
+   - La commande `npm run ios:native` installe le module d'alerte de capture d'écran. Elle peut être relancée sans risque après chaque `npx cap sync ios`.
+   - L'outil Capacitor demande **Node.js 24 ou plus récent** sur le Mac.
 4. Dans Xcode : choisis l'équipe de signature et l'identifiant `com.girlyspace.app`, ajoute l'icône (`resources/icon.png`), puis Product › Archive › Distribute.
 5. Dans App Store Connect, fiche de l'app :
    - captures d'écran et description ;
@@ -125,7 +128,10 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
 
 - **Communautés** : une par pays, avec la photo du pays en couverture (`public/img/communities/`). Pour changer une photo : Administration → Communautés → « Photo ».
 - **Stories éphémères (24 h)** : une photo du moment et un selfie facultatif. Les photos sont redimensionnées sur le téléphone, ce qui supprime aussi les données GPS. La story est visible par toutes les membres connectées pendant 24 h. Après 24 h, elle est supprimée définitivement, fiche et fichiers compris. Les membres peuvent réagir avec ❤️ 🔥 😍 😂 👏 🥹. L'autrice voit qui a vu sa story et qui a réagi. Signalement possible : une story signalée 3 fois est masquée. Le blocage est respecté.
-- **Protection des photos** : les images ne sont jamais servies par une adresse publique ni mises en cache. Elles sont dessinées dans un canevas, ce qui supprime « Enregistrer l'image » et l'appui long. L'image se floute dès que l'application perd le focus, et le pseudo de la personne qui regarde est incrusté en filigrane. ⚠️ Aucune application, web ou iOS, ne peut empêcher techniquement une capture d'écran du téléphone. Ces mesures la découragent et la rendent traçable. Dans l'app iOS, on pourra ajouter un module natif pour détecter les captures et prévenir l'autrice.
+- **Protection des photos** : les images ne sont jamais servies par une adresse publique ni mises en cache. Elles sont dessinées dans un canevas, ce qui supprime « Enregistrer l'image » et l'appui long. L'image se floute dès que l'application perd le focus, et le pseudo de la personne qui regarde est incrusté en filigrane. ⚠️ Aucune application, web ou iOS, ne peut empêcher techniquement une capture d'écran du téléphone. Ces mesures la découragent et la rendent traçable. Dans l'app iPhone, le module natif `native/ios/ScreenshotGuard.swift` ajoute deux protections :
+  - une **capture d'écran** est détectée : l'autrice reçoit une notification « … a fait une capture d'écran de ta story 📸 », une seule par personne et par story. La capture apparaît aussi dans ses vues (📸) ;
+  - pendant un **enregistrement ou une recopie de l'écran**, la story est floutée et mise en pause.
+  Sur le site web, les captures ne peuvent pas être détectées.
 - **Messages privés** : uniquement entre amies (demande acceptée), et jamais s'il y a un blocage. On peut ajouter une membre depuis sa story ou depuis le chat de la communauté.
 
 ## Contenus

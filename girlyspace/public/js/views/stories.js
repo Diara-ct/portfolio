@@ -68,7 +68,7 @@ function composer(options, done) {
   const communities = (options.communities || []).filter(c => c.joined);
   let photo = null, selfie = null;
   modal('Mon instantané', html`<form class="stack" id="sf">
-    <p class="small muted" style="margin:0">Montre ton moment, tel qu'il est ✦ Ta story est visible par toutes les membres pendant 24 h, puis disparaît définitivement.</p>
+    <p class="small muted" style="margin:0">Montre ton moment, tel qu'il est ✦ Ta story est visible par toutes les membres pendant 24 h, puis disparaît définitivement. Si quelqu'un fait une capture d'écran depuis l'app iPhone, tu es prévenue.</p>
     <div class="snap" id="snap">
       <label class="snap-main"><input type="file" accept="image/*" capture="environment" name="photo" hidden><span class="snap-ph">${icon('camera')}<b>Ton moment</b><small>Appareil photo arrière</small></span></label>
       <label class="snap-selfie"><input type="file" accept="image/*" capture="user" name="selfie" hidden><span class="snap-ph">${icon('user')}<small>Selfie<br>(facultatif)</small></span></label>
@@ -123,6 +123,13 @@ async function drawInto(canvas, url) {
 
 const DURATION = 6500;
 
+/** Module natif de l'app iPhone (absent sur le web) : détecte les captures et l'enregistrement de l'écran. */
+function screenGuard() {
+  const C = window.Capacitor;
+  if (!C?.isNativePlatform?.()) return null;
+  try { return C.Plugins?.ScreenshotGuard || C.registerPlugin?.('ScreenshotGuard') || null; } catch { return null; }
+}
+
 function viewer(groups, gi, reactions, onClose) {
   if (gi < 0 || !groups[gi]) return;
   let si = Math.max(0, groups[gi].stories.findIndex(s => !s.seen));
@@ -139,6 +146,7 @@ function viewer(groups, gi, reactions, onClose) {
     cancelAnimationFrame(raf); clearTimeout(timer);
     document.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide);
     window.removeEventListener('blur', onBlur); window.removeEventListener('focus', onFocus);
+    guardHandles.forEach(h => { try { h.remove(); } catch { /* */ } });
     root.remove(); document.body.classList.remove('noscroll'); onClose?.();
   };
   const onKey = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') next(); else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'PrintScreen') { root.classList.add('veil'); toast('Les stories ne peuvent pas être capturées.'); } };
@@ -148,10 +156,24 @@ function viewer(groups, gi, reactions, onClose) {
   document.addEventListener('keydown', onKey); document.addEventListener('visibilitychange', onHide);
   window.addEventListener('blur', onBlur); window.addEventListener('focus', onFocus);
   root.addEventListener('contextmenu', e => e.preventDefault());
+
+  // App iPhone : capture d'écran → l'autrice est prévenue ; enregistrement de l'écran → la story est masquée.
+  const guardHandles = [];
+  const guard = screenGuard();
+  const setRec = on => { root.classList.toggle('rec', !!on); if (on) pause(); else resume(); };
+  if (guard) {
+    Promise.resolve(guard.addListener('screenshot', () => {
+      const g = groups[gi], s = g?.stories[si];
+      if (!s || g.mine || closed) return;
+      post(`/stories/${s.id}/screenshot`).then(() => toast(`${g.author.name} a été prévenue de ta capture d'écran.`)).catch(() => {});
+    })).then(h => guardHandles.push(h));
+    Promise.resolve(guard.addListener('recording', e => setRec(e?.captured))).then(h => guardHandles.push(h));
+    guard.isCaptured?.().then(r => setRec(r?.captured)).catch(() => {});
+  }
   root.addEventListener('dragstart', e => e.preventDefault());
 
   function pause() { if (paused) return; paused = true; elapsed += performance.now() - start; cancelAnimationFrame(raf); }
-  function resume() { if (!paused || root.classList.contains('veil') || root.querySelector('.sv-sheet')) return; paused = false; start = performance.now(); tick(); }
+  function resume() { if (!paused || root.classList.contains('veil') || root.classList.contains('rec') || root.querySelector('.sv-sheet')) return; paused = false; start = performance.now(); tick(); }
   function tick() {
     const p = Math.min(1, (elapsed + performance.now() - start) / DURATION);
     const bar = root.querySelector('.sv-prog .on i'); if (bar) bar.style.width = `${p * 100}%`;
@@ -178,7 +200,7 @@ function viewer(groups, gi, reactions, onClose) {
       ${s.hidden ? html`<p class="sv-cap" style="opacity:.8">Story masquée après signalements : elle n'est plus visible par les autres.</p>` : ''}
       ${s.caption ? html`<p class="sv-cap">${s.caption}</p>` : ''}
       <div class="sv-foot">${g.mine
-        ? html`<button class="sv-pill" data-activity>${icon('eye')} ${s.views} vue${s.views > 1 ? 's' : ''}${s.reactions?.length ? html` · ${s.reactions.map(r => `${r.emoji}${r.n > 1 ? r.n : ''}`).join(' ')}` : ''}</button>`
+        ? html`<button class="sv-pill" data-activity>${icon('eye')} ${s.views} vue${s.views > 1 ? 's' : ''}${s.reactions?.length ? html` · ${s.reactions.map(r => `${r.emoji}${r.n > 1 ? r.n : ''}`).join(' ')}` : ''}${s.screenshots ? html` · 📸 ${s.screenshots}` : ''}</button>`
         : html`<div class="sv-react" role="group" aria-label="Réagir">${reactions.map(e => html`<button data-emo="${e}" class="${s.myReaction === e ? 'on' : ''}" aria-label="Réagir ${e}">${e}</button>`)}</div>
           <div class="sv-rel">${a.relation === 'friends' ? html`<button class="sv-pill" data-dm>${icon('message')} Écrire</button>`
             : a.relation === 'none' ? html`<button class="sv-pill" data-friend>${icon('plus')} Ajouter</button>`
@@ -194,7 +216,7 @@ function viewer(groups, gi, reactions, onClose) {
     if (!s.seen && !s.mine) { s.seen = true; post(`/stories/${s.id}/view`).catch(() => {}); }
     g.allSeen = g.stories.every(x => x.seen);
     paused = false; start = performance.now();
-    if (root.classList.contains('veil')) paused = true; else tick();
+    if (root.classList.contains('veil') || root.classList.contains('rec')) paused = true; else tick();
   }
 
   // Maintenir appuyé pour mettre en pause (comme sur les applications de stories)
@@ -227,7 +249,7 @@ function viewer(groups, gi, reactions, onClose) {
       try { await post(`/friends/${a.id}/accept`); groups.forEach(x => { if (x.author.id === a.id) x.author.relation = 'friends'; }); toast('Vous êtes amies ✦', 'ok'); t.outerHTML = '<button class="sv-pill" data-dm>Écrire</button>'; } catch (er) { toast(er.message, 'err'); }
     } else if (t.matches('[data-activity]')) sheet('Vues et réactions', async el => {
       const { viewers } = await get(`/stories/${s.id}/activity`);
-      mount(el, viewers.length ? html`${viewers.map(v => html`<a class="person" href="#/u/${v.username}" data-close-go>${avatar(v)}<span style="flex:1"><span class="n">${v.name}</span><br><span class="u">@${v.username}</span></span><span style="font-size:22px">${v.emoji || ''}</span></a>`)}` : html`<p class="muted small">Personne n'a encore vu cette story.</p>`);
+      mount(el, viewers.length ? html`${viewers.map(v => html`<a class="person" href="#/u/${v.username}" data-close-go>${avatar(v)}<span style="flex:1"><span class="n">${v.name}</span><br><span class="u">@${v.username}</span></span><span style="font-size:22px">${v.screenshots ? html`<span title="Capture d'écran" aria-label="A fait une capture d'écran">📸</span>` : ''}${v.emoji || ''}</span></a>`)}` : html`<p class="muted small">Personne n'a encore vu cette story.</p>`);
     });
     else if (t.matches('[data-menu]')) sheet('Story', el => {
       mount(el, html`<div class="menu-list">${g.mine || store.me.role === 'owner' ? html`<button data-a="delete">${icon('trash')} Supprimer cette story</button>` : ''}

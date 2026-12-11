@@ -526,3 +526,6 @@ body.noscroll { overflow: hidden; }
 .sv-sheet-in .person { color: inherit; text-decoration: none; border-bottom: 1px solid var(--ligne); }
 @media print { .sv { display: none !important; } }
 @media (max-width: 600px) { .ccard { aspect-ratio: 4 / 3; } .cc-body h3 { font-size: 23px; } }
+
+.sv.rec .sv-stage canvas { filter: blur(40px) brightness(.4); }
+.sv.rec .sv-stage::after { content: 'Enregistrement de l\'écran détecté · story masquée'; position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; z-index: 5; }

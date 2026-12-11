@@ -105,7 +105,7 @@ router.delete('/friends/:userId', requireAuth, (req, res) => {
 });
 
 // ---------- Notifications ----------
-const NOTIF_TEXT = { friend_request: 't\'a envoyé une demande d\'amie', friend_accepted: 'a accepté ta demande d\'amie', order_paid: 'Ton paiement est confirmé', order_failed: 'Ton paiement n\'a pas abouti', access_granted: 'Un nouvel accès a été ajouté à ton compte', story_reaction: 'a réagi à ta story' };
+const NOTIF_TEXT = { friend_request: 't\'a envoyé une demande d\'amie', friend_accepted: 'a accepté ta demande d\'amie', order_paid: 'Ton paiement est confirmé', order_failed: 'Ton paiement n\'a pas abouti', access_granted: 'Un nouvel accès a été ajouté à ton compte', story_reaction: 'a réagi à ta story', story_screenshot: 'a fait une capture d\'écran de ta story 📸' };
 router.get('/notifications', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 60').all(req.user.id);
   res.json({

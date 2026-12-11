@@ -412,3 +412,21 @@ test('messages privés : uniquement entre amies, jamais en cas de blocage', asyn
   assert.equal((await a.post(`/dm/${ub.username}`, { body: 'Tu es là ?' })).status, 404);
   void uc;
 });
+
+test('stories : capture d\'écran signalée par l\'app iPhone → autrice prévenue une fois', async () => {
+  const a = client(), b = client();
+  const ua = await register(a), ub = await register(b);
+  const id = (await a.post('/stories', storyForm())).body.story.id;
+  assert.equal((await b.post(`/stories/${id}/screenshot`)).status, 200);
+  await b.post(`/stories/${id}/screenshot`);
+  const notes = (await a.get('/notifications')).body.notifications.filter(n => n.type === 'story_screenshot');
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].actor.id, ub.id);
+  assert.match(notes[0].text, /capture d'écran/);
+  assert.equal((await a.get('/stories')).body.groups.find(g => g.mine).stories[0].screenshots, 1);
+  assert.equal((await a.get(`/stories/${id}/activity`)).body.viewers.find(v => v.id === ub.id).screenshots, 2);
+  // sa propre story : rien n'est enregistré
+  await a.post(`/stories/${id}/screenshot`);
+  assert.equal((await a.get('/stories')).body.groups.find(g => g.mine).stories[0].screenshots, 1);
+  void ua;
+});
