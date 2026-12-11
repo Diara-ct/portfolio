@@ -59,8 +59,22 @@ function createApp() {
   app.use('/api', (req, res, next) => next(new HttpError(404, 'Ressource introuvable.')));
 
   const pub = path.join(__dirname, '..', 'public');
-  app.use(express.static(pub, { index: false, maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0 }));
-  app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(path.join(pub, 'index.html')));
+  // Interface (HTML, CSS, JS) : toujours revalidée, pour que chaque mise à jour s'affiche tout de suite.
+  // Images et polices : gardées en cache (elles changent rarement).
+  const prod = process.env.NODE_ENV === 'production';
+  app.use(express.static(pub, {
+    index: false,
+    setHeaders(res, file) {
+      if (/\.(css|js|html|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+      else if (prod) res.setHeader('Cache-Control', 'public, max-age=86400');
+    },
+  }));
+  // Numéro de version ajouté aux feuilles de style et au script principal : force le rechargement après une mise à jour
+  const BUILD = (process.env.RENDER_GIT_COMMIT || String(Date.now())).slice(0, 10);
+  const indexHtml = require('fs').readFileSync(path.join(pub, 'index.html'), 'utf8')
+    .replace(/(href="\/css\/[\w-]+\.css)"/g, `$1?v=${BUILD}"`)
+    .replace(/(src="\/js\/app\.js)"/, `$1?v=${BUILD}"`);
+  app.get(/^\/(?!api\/).*/, (req, res) => { res.set('Cache-Control', 'no-cache'); res.type('html').send(indexHtml); });
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
