@@ -21,7 +21,7 @@ function formModal(title, body, submit, { wide = true } = {}) {
 export async function view(root, [tab = 'apercu']) {
   if (!requireLogin(root)) return;
   if (store.me.role !== 'owner') { mount(root, html`<div class="wrap">${state('denied', { title: 'Accès réservé', text: 'Cet espace est réservé à la propriétaire de GirlySpace.' })}</div>`); return; }
-  mount(root, html`<div class="wrap">
+  mount(root, html`<div class="wrap admin">
     ${pageHead('Administration', { eyebrow: 'GirlySpace' })}
     <nav class="admin-tabs" aria-label="Rubriques">${TABS.map(([k, l]) => html`<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`)}</nav>
     <div class="section" id="pane">${state('loading')}</div></div>`);

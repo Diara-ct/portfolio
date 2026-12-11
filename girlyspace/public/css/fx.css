@@ -333,3 +333,24 @@ html.fx .chip.on { background: var(--bordeaux); border-color: var(--bordeaux); c
 .chips > *, .gchips > * { flex: 0 0 auto; }
 .chips { flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scroll-padding: 0 16px; margin-right: -4px; }
 @media (max-width: 760px) { .chips { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 28px; } }
+
+/* Administration : textes et boutons plus lisibles */
+.admin-tabs { gap: 8px; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
+.admin-tabs > * { flex: 0 0 auto; }
+.admin .small, .admin .table { font-size: 15px; }
+.admin .tiny, .admin .hint { font-size: 13.5px; }
+.admin .table th { font-size: 12.5px; }
+.admin .table th, .admin .table td { padding: 12px 10px; }
+.admin .btn.sm { min-height: 42px; padding: 0 16px; font-size: 14.5px; font-weight: 600; }
+.admin .notice { font-size: 15px; }
+.admin .kpi span { font-size: 14px; }
+.admin .check { font-size: 15px; }
+.admin h3 { font-size: 21px; }
+.admin .iconbtn { width: 44px; height: 44px; }
+label.field { font-size: 14.5px; }
+.modal .hint, .modal .tiny { font-size: 13.5px; }
+@media (max-width: 760px) {
+  .admin-tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 28px; }
+  .admin .table { min-width: 560px; }
+  .admin .table-wrap { -webkit-overflow-scrolling: touch; }
+}
