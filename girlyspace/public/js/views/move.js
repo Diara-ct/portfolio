@@ -46,7 +46,7 @@ export async function home(view) {
   if (store.me) program = (await get('/move/programs/current').catch(() => ({ program: null }))).program;
   const next = program?.status === 'active' ? program.days.find(d => d.status === 'planned') : null;
   mount(view, html`<div class="wrap">
-    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Des séances guidées à la maison ou en salle (gratuites), chaque exercice démontré et expliqué, et un programme construit selon tes objectifs.' })}
+    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Les séances en salle sont gratuites ; les séances à la maison font partie de l\'offre MOVE Maison. Chaque exercice est démontré et expliqué, avec un programme construit selon tes objectifs.' })}
     <div class="grid g2">
       <div class="card pad stack" style="background:linear-gradient(150deg,#fff,#F7EBEE)">
         <span class="eyebrow">Mon programme</span>
@@ -70,7 +70,7 @@ export async function home(view) {
       ${['home', 'gym'].map(p => html`<a class="card tile" href="#/move/seances?lieu=${p}">
         <div class="ph" style="aspect-ratio:16/8;background:linear-gradient(160deg,#fff,#F3E3E7)"><div class="demo" data-move="${p === 'home' ? 'bridge' : 'pulldown'}" data-name="" style="border:0;background:transparent;height:100%"></div>
           ${m && !m.access[p] ? html`<span class="tag lock">${icon('lock', 'style="width:12px;height:12px"')} Offre MOVE ${PLACE[p]}</span>` : ''}</div>
-        <div class="body"><span class="title">${p === 'home' ? 'À la maison' : 'En salle'}</span><span class="muted small">${p === 'home' ? '14 séances, avec peu ou pas de matériel' : '15 séances sur machines et charges libres'}</span></div></a>`)}
+        <div class="body"><span class="title">${p === 'home' ? 'À la maison' : 'En salle'}</span><span class="muted small">${p === 'home' ? '14 séances, avec peu ou pas de matériel · offre MOVE Maison' : '15 séances sur machines et charges libres · gratuites'}</span></div></a>`)}
     </div>
     ${store.me ? html`<div class="row section"><a class="btn ghost" href="#/move/historique">${icon('calendar')} Historique et progression</a></div>` : ''}
   </div>`);
@@ -101,6 +101,7 @@ export async function library(view, _p, q) {
     mount(list, html`${r.exercises.map(e => html`<a class="card tile" href="#/move/exercice/${e.id}">
       <div class="ph" style="aspect-ratio:1/0.82">${demoSlot(e, { small: true })}</div>
       <div class="body"><span class="title">${e.name}</span><div class="meta"><span>${m.groups[e.group]}</span><span>${LEVEL[e.level]}</span><span>${PLACE[e.place]}</span></div>
+      ${e.locked ? html`<span class="tag lock">${icon('lock', 'style="width:12px;height:12px"')} Offre MOVE Maison</span>` : ''}
       ${e.painful ? html`<span class="tag warn">Signalé douloureux</span>` : ''}</div></a>`)}`);
     stop = startDemos(list);
   };

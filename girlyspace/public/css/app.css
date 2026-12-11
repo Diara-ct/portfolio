@@ -421,12 +421,12 @@ video.exvideo { width: 100%; border-radius: 20px; background: #000; }
 /* ---------- CONNECT : communautés (couverture drapeau) ---------- */
 .cgrid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 .ccard { position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 4 / 5; box-shadow: var(--shadow); background: var(--bordeaux); isolation: isolate; }
-.ccard .cc-ph { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; background: linear-gradient(160deg, #873F56, #581F32); }
-.ccard .cc-ph img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
+.ccard .cc-ph { position: absolute; inset: 0; z-index: 0; display: grid; place-items: center; background: linear-gradient(160deg, #873F56, #581F32); overflow: hidden; }
+.ccard .cc-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s ease; }
 .ccard:hover .cc-ph img { transform: scale(1.04); }
-.ccard::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, rgba(20, 8, 14, 0) 35%, rgba(20, 8, 14, .78) 100%); }
+.ccard::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, rgba(20, 8, 14, 0) 35%, rgba(20, 8, 14, .78) 100%); }
 .cc-flag { font-size: 84px; }
-.cc-body { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px; color: #fff; }
+.cc-body { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 18px; color: #fff; }
 .cc-body h3 { font-family: var(--serif); font-size: 26px; font-weight: 600; margin: 2px 0 0; color: #fff; line-height: 1.1; }
 .cc-eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
 .cc-meta { font-size: 12.5px; opacity: .85; }

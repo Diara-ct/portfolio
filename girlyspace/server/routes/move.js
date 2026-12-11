@@ -44,11 +44,16 @@ router.get('/exercises', (req, res) => {
   if (q) list = list.filter(e => (e.name + ' ' + e.muscles).toLowerCase().includes(q));
   let pains = new Set();
   if (req.user) pains = new Set(db.prepare('SELECT exercise_id FROM pain_flags WHERE user_id = ?').all(req.user.id).map(p => p.exercise_id));
-  res.json({ exercises: list.map(e => ({ ...e, painful: pains.has(e.id) })) });
+  // Exercices réservés à la maison : fiche détaillée incluse dans l'offre MOVE Maison (la salle est gratuite)
+  const home = checkAccess(req.user, 'move_home', req.deviceId).ok;
+  res.json({ exercises: list.map(e => (e.place === 'home' && !home
+    ? { id: e.id, name: e.name, group: e.group, move: e.move, place: e.place, level: e.level, muscles: e.muscles, locked: true }
+    : { ...e, painful: pains.has(e.id) })) });
 });
 router.get('/exercises/:id', (req, res) => {
   const e = exById()[req.params.id];
   if (!e || (!e.published && req.user?.role !== 'owner')) fail(404, 'Exercice introuvable.');
+  if (e.place === 'home') needAccess(req, 'home');
   const painful = req.user ? !!db.prepare('SELECT 1 FROM pain_flags WHERE user_id = ? AND exercise_id = ?').get(req.user.id, e.id) : false;
   res.json({ exercise: { ...e, painful } });
 });

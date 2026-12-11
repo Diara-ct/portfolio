@@ -79,7 +79,7 @@ html.fx :is(.card, .tile, .opt, .ccard)::after {
   mix-blend-mode: soft-light;
 }
 html.fx :is(.card, .tile, .opt, .ccard):hover::after, html.fx .tilting::after { opacity: 1; }
-html.fx .ccard::after { background: linear-gradient(180deg, rgba(20, 8, 14, 0) 35%, rgba(20, 8, 14, .78) 100%), radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .28), transparent 55%); opacity: 1; z-index: -1; mix-blend-mode: normal; }
+html.fx .ccard::after { background: linear-gradient(180deg, rgba(20, 8, 14, 0) 35%, rgba(20, 8, 14, .78) 100%), radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .28), transparent 55%); opacity: 1; z-index: 1; mix-blend-mode: normal; }
 /* Bord lumineux qui suit le doigt */
 html.fx :is(.card, .tile, .opt)::before {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .35s;
@@ -89,7 +89,7 @@ html.fx :is(.card, .tile, .opt)::before {
 html.fx :is(.card, .tile, .opt):hover::before, html.fx .tilting::before { opacity: 1; }
 
 /* ---------- 3D ---------- */
-html.fx :is(.tile, .ccard, .hero, [data-tilt]) { transform: perspective(900px) rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) translateZ(0); transition: transform .6s var(--ease), box-shadow .4s; transform-style: preserve-3d; will-change: transform; }
+html.fx :is(.tile, .ccard, .hero, [data-tilt]) { transform: perspective(900px) rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) translateZ(0); transition: transform .6s var(--ease), box-shadow .4s; transform-style: flat; will-change: transform; }
 html.fx .tilting { transition: transform .12s linear, box-shadow .4s; box-shadow: var(--shadow-lg); }
 html.fx .tile:hover { transform: perspective(900px) rotateX(var(--rx, 0)) rotateY(var(--ry, 0)) translateY(-4px); }
 html.fx .tile .ph img, html.fx .ccard .cc-ph img { transition: transform 1.1s var(--ease); }

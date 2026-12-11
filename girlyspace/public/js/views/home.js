@@ -32,7 +32,7 @@ export default async function home(view) {
     <div class="universes">
       <a class="uni plain" href="#/move" style="background:linear-gradient(160deg,#fff,#F3E3E7);color:var(--bordeaux)">
         <div id="uni-demo" style="position:absolute;inset:0 0 50px 30%;z-index:-1"></div>
-        <span class="k" style="color:var(--bordeaux-rose)">Move</span><span class="t">Entraîne-toi</span><span class="d" style="opacity:1;color:var(--gris)">Séances maison et salle, programme sur mesure</span>
+        <span class="k" style="color:var(--bordeaux-rose)">Move</span><span class="t">Entraîne-toi</span><span class="d" style="opacity:1;color:var(--gris)">Salle gratuite, maison avec MOVE Maison</span>
       </a>
       <a class="uni" href="#/nourish"><img src="/img/recipes/bowl-grec-au-poulet.jpg" alt="" loading="lazy"><span class="k">Nourish</span><span class="t">76 recettes</span><span class="d">Du monde entier, portions ajustables</span></a>
       <a class="uni" href="#/beauty" style="background:linear-gradient(160deg,#B98A73,#6E3B2E)"><img src="${MEDIA}/accueil/beauty.jpg" alt="" loading="lazy" style="object-position:center 35%"><span class="k">Beauty</span><span class="t">Spots, onglerie & coiffures</span><span class="d">Les galeries GirlySpace</span></a>

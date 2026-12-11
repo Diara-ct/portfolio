@@ -96,6 +96,13 @@ test('contenu payant protégé côté serveur', async () => {
   // Les séances en salle sont gratuites, sans achat
   const gym = await c.get('/move/sessions/gym-full-body-debutante');
   assert.equal(gym.status, 200);
+  // Fiches d'exercices : celles réservées à la maison sont payantes, celles de la salle gratuites
+  assert.equal((await c.get('/move/exercises/chaise-murale')).status, 402);
+  assert.equal((await c.get('/move/exercises/kickback-poulie')).status, 200);
+  const lib = (await c.get('/move/exercises')).body.exercises;
+  const locked = lib.find(e => e.id === 'chaise-murale');
+  assert.equal(locked.locked, true);
+  assert.equal(locked.cues, undefined);
   assert.ok(gym.body.session);
   const { db } = require('../server/db');
   assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id = 'move-salle'").get().n, 0);
