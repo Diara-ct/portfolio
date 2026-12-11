@@ -1,4 +1,5 @@
 'use strict';
+const { ensureLocal } = require('../cloud');
 // Stories éphémères : un instantané du quotidien (photo + selfie facultatif) visible 24 h par toutes les membres connectées,
 // puis supprimé définitivement (base ET fichiers). Les images ne passent jamais par une URL publique :
 // elles sont servies ici, après vérification, sans cache ni nom de fichier.
@@ -92,13 +93,13 @@ router.post('/', requireAuth, rateLimit('story', 15, 24 * 3600e3, r => r.user.id
 });
 
 // Image d'une story : jamais mise en cache, jamais proposée au téléchargement.
-router.get('/:id/image/:which', requireAuth, (req, res) => {
+router.get('/:id/image/:which', requireAuth, async (req, res) => {
   const s = visibleStory(req.params.id, req.user);
   const upId = req.params.which === 'selfie' ? s.selfie_upload_id : req.params.which === 'photo' ? s.photo_upload_id : null;
   const u = upId && db.prepare('SELECT * FROM uploads WHERE id = ?').get(upId);
   if (!u) fail(404, 'Image introuvable.');
   const file = path.join(UPLOAD_DIR, u.file_name);
-  if (!fs.existsSync(file)) fail(404, 'Image introuvable.');
+  if (!(await ensureLocal(file))) fail(404, 'Image introuvable.');
   res.set('Cache-Control', 'private, no-store, max-age=0');
   res.set('Content-Disposition', 'inline');
   res.set('X-Content-Type-Options', 'nosniff');

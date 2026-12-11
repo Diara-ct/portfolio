@@ -161,7 +161,16 @@ L'application iOS est un conteneur Capacitor qui affiche le site déployé.
 
 ## Mise en ligne (Render)
 
-1. Créer un compte sur render.com, puis **New → Blueprint** et choisir ce dépôt : `render.yaml` (à la racine) crée le service `girlyspace` (offre gratuite pour tester ; pour ouvrir aux membres, passer en Starter et ajouter un disque persistant monté sur `/data`).
+1. Créer un compte sur render.com, puis **New → Blueprint** et choisir ce dépôt : `render.yaml` (à la racine) crée le service `girlyspace` (offre gratuite : la base et les fichiers des membres sont sauvegardés en continu dans Supabase, voir ci-dessous).
 2. Renseigner dans le tableau de bord : `OWNER_EMAIL` (le compte inscrit avec cet e-mail devient administratrice), `PUBLIC_URL` (adresse du site), les clés Stripe / Wave et, si besoin, `GS_LAUNCH_CODES` et l'envoi d'e-mails (`SMTP_URL`, `MAIL_FROM`).
 3. Une fois en ligne : s'inscrire avec l'e-mail propriétaire, puis **Administration → Livre → Importer le manuscrit**, et fixer les prix dans **Administration → Offres**.
 4. Webhooks : Stripe → `https://<adresse>/api/webhooks/stripe`, Wave → `https://<adresse>/api/webhooks/wave`.
+
+### Sauvegarde continue dans Supabase (`server/cloud.js`)
+
+Render gratuit n'a pas de disque permanent : avec `SUPABASE_SECRET_KEY`, le serveur (`npm start` → `server/start.js`)
+- restaure la dernière copie de la base depuis le bucket privé `donnees` **avant** de démarrer (et refuse de démarrer si elle est illisible, pour ne jamais l'écraser par une base vide) ;
+- recopie la base quelques secondes après chaque modification, et une dernière fois à l'arrêt ou à la mise en veille ;
+- copie les fichiers envoyés (stories, moodboards, avatars, contenus) dans `donnees/girlyspace/fichiers/`, re-téléchargés à la demande ;
+- garde une copie datée par jour (14 jours) dans `donnees/girlyspace/sauvegardes/`.
+Limite de l'offre gratuite Supabase : 50 Mo par fichier (vidéos d'exercices plus lourdes : à compresser).

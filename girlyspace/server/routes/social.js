@@ -1,4 +1,5 @@
 'use strict';
+const { ensureLocal } = require('../cloud');
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -158,7 +159,7 @@ router.get('/invite', requireAuth, (req, res) => {
 
 // ---------- Médias protégés ----------
 // Les fichiers ne sont jamais servis par une URL publique statique : chaque accès est vérifié ici.
-router.get('/media/:id', (req, res) => {
+router.get('/media/:id', async (req, res) => {
   const u = db.prepare('SELECT * FROM uploads WHERE id = ?').get(intId(req.params.id));
   if (!u) fail(404, 'Fichier introuvable.');
   let allowed = false;
@@ -172,7 +173,7 @@ router.get('/media/:id', (req, res) => {
   }
   if (!allowed) fail(404, 'Fichier introuvable.');
   const file = path.join(UPLOAD_DIR, u.file_name);
-  if (!fs.existsSync(file)) fail(404, 'Fichier introuvable.');
+  if (!(await ensureLocal(file))) fail(404, 'Fichier introuvable.');
   res.set('Cache-Control', u.purpose === 'moodboard' || u.purpose === 'pdf' ? 'private, no-store' : 'public, max-age=86400');
   res.set('X-Content-Type-Options', 'nosniff');
   if (u.purpose === 'pdf') res.set('Content-Disposition', 'attachment; filename="ce-que-le-coeur-traverse.pdf"');

@@ -5,7 +5,7 @@
   "description": "GirlySpace — plateforme féminine premium (web app + app iOS via Capacitor)",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js",
+    "start": "node server/start.js",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js",
     "cap:sync": "npx cap sync ios",

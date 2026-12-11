@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { db, DATA_DIR } = require('./db');
+const cloud = require('./cloud');
 
 class HttpError extends Error {
   constructor(status, message, code) { super(message); this.status = status; this.code = code; }
@@ -85,6 +86,7 @@ function saveUpload(file, kind, ownerId, purpose) {
   const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'video/mp4': '.mp4', 'application/pdf': '.pdf' }[mime];
   const name = randomToken(18) + ext;
   fs.writeFileSync(path.join(UPLOAD_DIR, name), file.buffer, { mode: 0o600 });
+  cloud.pushFile(name, file.buffer, mime);
   const r = db.prepare('INSERT INTO uploads (owner_id, purpose, file_name, mime, size) VALUES (?, ?, ?, ?, ?)').run(ownerId ?? null, purpose, name, mime, file.size);
   return Number(r.lastInsertRowid);
 }
@@ -93,6 +95,7 @@ function deleteUpload(id) {
   const u = db.prepare('SELECT * FROM uploads WHERE id = ?').get(id);
   if (!u) return;
   try { fs.unlinkSync(path.join(UPLOAD_DIR, u.file_name)); } catch { /* déjà supprimé */ }
+  cloud.dropFile(u.file_name);
   db.prepare('DELETE FROM uploads WHERE id = ?').run(id);
 }
 
