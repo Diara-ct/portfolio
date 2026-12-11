@@ -93,6 +93,14 @@ test('contenu payant protégé côté serveur', async () => {
   assert.equal(r.status, 402);
   assert.equal(r.body.code, 'payment_required');
   assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 402);
+  // Les séances en salle sont gratuites, sans achat
+  const gym = await c.get('/move/sessions/gym-full-body-debutante');
+  assert.equal(gym.status, 200);
+  assert.ok(gym.body.session);
+  const { db } = require('../server/db');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id = 'move-salle'").get().n, 0);
+  assert.ok(!JSON.parse(db.prepare("SELECT grants FROM products WHERE id = 'girlyspace-integral'").get().grants).includes('move_gym'));
+  assert.equal((await c.get('/shop')).body.access.move_gym.paid, false);
   // Le catalogue reste consultable, sans les fiches complètes
   const list = await c.get('/nourish/recipes');
   assert.equal(list.body.recipes.length, 76);
@@ -275,7 +283,7 @@ test('codes de lancement : débloquent toutes les sections payantes, une seule f
   await register(a);
   const r = await a.post('/shop/redeem', { code: '111111' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.keys.sort(), ['book', 'move_gym', 'move_home', 'nourish']);
+  assert.deepEqual(r.body.keys.sort(), ['book', 'move_home', 'nourish']);
   for (const k of ['book', 'nourish', 'move_home', 'move_gym']) assert.equal(r.body.access[k].access, true, k);
   const b = client();
   await register(b);

@@ -11,7 +11,8 @@ const AREAS = {
   move_gym: 'MOVE — séances en salle',
 };
 
-const DEFAULT_PAYWALL = { book: true, nourish: true, move_home: true, move_gym: true };
+// Choix de la propriétaire : les séances en salle sont gratuites, les séances à la maison sont payantes.
+const DEFAULT_PAYWALL = { book: true, nourish: true, move_home: true, move_gym: false };
 const isPaid = key => ({ ...DEFAULT_PAYWALL, ...getSetting('paywall', {}) })[key] !== false;
 
 /** Renvoie { ok: true } ou { ok: false, status, code, message } */
@@ -61,4 +62,4 @@ function grant(userId, keys, source, ref, expiresAt = null) {
   for (const k of keys) ins.run(userId, k, source, ref == null ? null : String(ref), expiresAt);
 }
 
-module.exports = { AREAS, checkAccess, requireAccess, accessSummary, grant, isPaid };
+module.exports = { AREAS, checkAccess, requireAccess, accessSummary, grant, isPaid, DEFAULT_PAYWALL };

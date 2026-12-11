@@ -2,7 +2,7 @@
 
 Plateforme féminine premium, en web app et en application iOS. Elle réunit :
 
-- **MOVE** : programme sportif sur mesure, séances maison et salle, exercices démontrés ;
+- **MOVE** : programme sportif sur mesure, séances maison (payantes) et salle (gratuites), exercices démontrés ;
 - **NOURISH** : 76 recettes ;
 - **BEAUTY** : galeries éditoriales ;
 - **CONNECT** : communautés par pays ;

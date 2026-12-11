@@ -66,8 +66,7 @@ const PRODUCTS = [
   ['livre', 'Le livre « Ce que le cœur traverse »', 'Lecture intégrale dans l\'application, sur ordinateur ou mobile.', ['book']],
   ['nourish', 'NOURISH', 'La bibliothèque complète de 76 recettes, portions ajustables et liste de courses.', ['nourish']],
   ['move-maison', 'MOVE — Maison', 'Les 14 séances à domicile et le programme personnalisé à la maison.', ['move_home']],
-  ['move-salle', 'MOVE — Salle', 'Les 15 séances en salle et le programme personnalisé en salle.', ['move_gym']],
-  ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison et salle.', ['book', 'nourish', 'move_home', 'move_gym']],
+  ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison.', ['book', 'nourish', 'move_home']],
 ];
 
 // Texte de présentation et extrait gratuit : repris à l'identique de la page du livre créée avec l'autrice.
@@ -107,6 +106,17 @@ function seed() {
 
     const insP = db.prepare('INSERT OR IGNORE INTO products (id, name, description, grants, position) VALUES (?, ?, ?, ?, ?)');
     PRODUCTS.forEach(([id, name, desc, grants], i) => insP.run(id, name, desc, JSON.stringify(grants), i));
+
+    // Séances en salle gratuites (décision de la propriétaire) : on retire l'offre « MOVE — Salle » des bases existantes.
+    if (!getSetting('gym_free_v1')) {
+      const sold = db.prepare("SELECT 1 FROM orders WHERE product_id = 'move-salle'").get();
+      if (sold) db.prepare("UPDATE products SET active = 0 WHERE id = 'move-salle'").run();
+      else db.prepare("DELETE FROM products WHERE id = 'move-salle'").run();
+      db.prepare("UPDATE products SET description = ?, grants = ? WHERE id = 'girlyspace-integral'").run('Le livre, NOURISH et MOVE maison.', JSON.stringify(['book', 'nourish', 'move_home']));
+      const pw = getSetting('paywall', {});
+      if (pw.move_gym !== undefined) setSetting('paywall', { ...pw, move_gym: false });
+      setSetting('gym_free_v1', true);
+    }
 
   })();
   seedBook();

@@ -46,7 +46,7 @@ export async function home(view) {
   if (store.me) program = (await get('/move/programs/current').catch(() => ({ program: null }))).program;
   const next = program?.status === 'active' ? program.days.find(d => d.status === 'planned') : null;
   mount(view, html`<div class="wrap">
-    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Des séances guidées à la maison ou en salle, chaque exercice démontré et expliqué, et un programme construit selon tes objectifs.' })}
+    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Des séances guidées à la maison ou en salle (gratuites), chaque exercice démontré et expliqué, et un programme construit selon tes objectifs.' })}
     <div class="grid g2">
       <div class="card pad stack" style="background:linear-gradient(150deg,#fff,#F7EBEE)">
         <span class="eyebrow">Mon programme</span>

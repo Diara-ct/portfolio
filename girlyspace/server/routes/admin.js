@@ -34,7 +34,7 @@ router.get('/overview', (req, res) => {
 // ---------- Réglages ----------
 router.get('/settings', (req, res) => {
   res.json({
-    paywall: { book: true, nourish: true, move_home: true, move_gym: true, ...getSetting('paywall', {}) },
+    paywall: { ...require('../access').DEFAULT_PAYWALL, ...getSetting('paywall', {}) },
     waveNumber: getSetting('wave_number', '+221 78 511 95 81'), waveManual: getSetting('wave_manual_enabled', true),
     home: getSetting('home', {}), areas: AREAS,
   });
