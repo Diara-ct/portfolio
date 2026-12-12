@@ -68,7 +68,7 @@ export async function home(view) {
     <div class="section-head section"><div><span class="eyebrow">Séances</span><h2>Choisis ton lieu</h2></div></div>
     <div class="grid g2">
       ${['home', 'gym'].map(p => html`<a class="card tile" href="#/move/seances?lieu=${p}">
-        <div class="ph" style="aspect-ratio:16/8;background:linear-gradient(160deg,#fff,#F3E3E7)"><div class="demo" data-move="${p === 'home' ? 'bridge' : 'pulldown'}" data-name="" style="border:0;background:transparent;height:100%"></div>
+        <div class="ph" style="aspect-ratio:16/8;background:linear-gradient(160deg,#fff,#F3E3E7)"><div class="demo" data-move="${p === 'home' ? 'bridge' : 'rower'}" data-name="" data-fit="bottom" style="border:0;background:transparent;height:100%"></div>
           ${m && !m.access[p] ? html`<span class="tag lock">${icon('lock', 'style="width:12px;height:12px"')} Offre MOVE ${PLACE[p]}</span>` : ''}</div>
         <div class="body"><span class="title">${p === 'home' ? 'À la maison' : 'En salle'}</span><span class="muted small">${p === 'home' ? '14 séances, avec peu ou pas de matériel · offre MOVE Maison' : '15 séances sur machines et charges libres · gratuites'}</span></div></a>`)}
     </div>

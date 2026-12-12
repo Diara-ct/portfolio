@@ -341,6 +341,7 @@ export function mountDemo(el, move, opts = {}) {
   svg.setAttribute('viewBox', '0 0 240 220');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', opts.alt || 'Démonstration animée du mouvement');
+  if (el.dataset.fit === 'bottom') { svg.setAttribute('preserveAspectRatio', 'xMidYMax slice'); svg.style.height = '100%'; }
   ensureDefs();
   svg.innerHTML = SCENE + '<g></g>';
   const fig = svg.lastChild;
