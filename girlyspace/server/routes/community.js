@@ -36,7 +36,7 @@ router.post('/', requireAuth, rateLimit('community-create', 15, 3600e3, r => r.u
   const flag = str(req.body?.flag, { max: 8, optional: true, name: 'Le drapeau' }) || '';
   const description = str(req.body?.description, { max: 500, optional: true, name: 'La description' }) || '';
   if (!norm(country) || !norm(name)) fail(400, 'Indique un pays et un nom valides.');
-  if (req.user.role !== 'owner' && db.prepare('SELECT COUNT(*) n FROM communities WHERE created_by = ?').get(req.user.id).n >= 3) fail(429, 'Tu as déjà créé 3 communautés : c\'est le maximum par personne.', 'community_limit');
+  if (req.user.role !== 'owner' && db.prepare('SELECT COUNT(*) n FROM communities WHERE created_by = ?').get(req.user.id).n >= 2) fail(429, 'Tu as déjà créé 2 communautés : c\'est le maximum par personne.', 'community_limit');
   assertUnique({ country, name });
   const cover = req.file ? `/api/media/${saveUpload(req.file, 'image', req.user.id, 'content')}` : '';
   let id;
@@ -47,6 +47,15 @@ router.post('/', requireAuth, rateLimit('community-create', 15, 3600e3, r => r.u
   })(); } catch (e) { if (String(e.message).includes('UNIQUE')) fail(409, 'Une communauté existe déjà pour ce pays.', 'duplicate_country'); throw e; }
   audit(req.user.id, 'community.create', `${id} ${name} (${country})`);
   res.status(201).json({ id });
+});
+
+// Liste des membres (pour toute personne connectée : la communauté est commune). Les personnes bloquées n'apparaissent pas.
+router.get('/:id/members', requireAuth, (req, res) => {
+  const c = community(req.params.id);
+  const total = db.prepare('SELECT COUNT(*) n FROM community_members WHERE community_id = ?').get(c.id).n;
+  const blocked = new Set(db.prepare('SELECT blocked_id AS id FROM blocks WHERE blocker_id = ? UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?').all(req.user.id, req.user.id).map(r => r.id));
+  const rows = db.prepare('SELECT u.*, m.joined_at FROM community_members m JOIN users u ON u.id = m.user_id WHERE m.community_id = ? ORDER BY (u.id = ?) DESC, m.joined_at, u.id LIMIT 1000').all(c.id, c.created_by || 0);
+  res.json({ total, members: rows.filter(u => !blocked.has(u.id)).map(u => ({ ...publicUser(u), creator: u.id === c.created_by, me: u.id === req.user.id, joinedAt: u.joined_at })) });
 });
 
 router.post('/:id/join', requireAuth, (req, res) => {
