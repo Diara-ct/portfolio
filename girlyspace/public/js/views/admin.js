@@ -4,7 +4,7 @@ import { get, post, put, patch, del, upload } from '../api.js';
 import { store, requireLogin, pageHead } from '../app.js';
 
 const TABS = [
-  ['apercu', 'Aperçu'], ['offres', 'Offres et prix'], ['commandes', 'Commandes'], ['codes', 'Codes d\'accès'], ['comptes', 'Comptes'],
+  ['apercu', 'Aperçu'], ['membres', 'Membres'], ['offres', 'Offres et prix'], ['commandes', 'Commandes'], ['codes', 'Codes d\'accès'], ['comptes', 'Comptes'],
   ['signalements', 'Signalements'], ['livre', 'Livre'], ['recettes', 'Recettes'], ['exercices', 'Exercices'], ['seances', 'Séances'],
   ['beauty', 'Beauty'], ['inspo', 'Inspo'], ['communautes', 'Communautés'], ['reglages', 'Réglages'],
 ];
@@ -38,7 +38,7 @@ const PANES = {
     const P = o.providers;
     const chk = (ok, label) => html`<div class="row between"><span class="small">${label}</span><span class="tag ${ok ? 'ok' : 'warn'}">${ok ? 'Configuré' : 'À configurer'}</span></div>`;
     mount(el, html`<div class="kpis">
-      <div class="card kpi"><b>${o.users}</b><span>comptes</span></div><div class="card kpi"><b>${o.paidOrders}</b><span>commandes payées</span></div>
+      <a class="card kpi" href="#/admin/membres"><b>${o.users}</b><span>comptes</span></a><div class="card kpi"><b>${o.paidOrders}</b><span>commandes payées</span></div>
       <a class="card kpi" href="#/admin/commandes"><b>${o.waveToValidate}</b><span>transferts Wave à vérifier</span></a><a class="card kpi" href="#/admin/signalements"><b>${o.openReports}</b><span>signalements ouverts</span></a>
       ${o.revenue.map(r => html`<div class="card kpi"><b style="font-size:24px">${money(r.total, r.currency === 'XOF' ? 'XOF' : 'EUR')}</b><span>encaissé (${r.currency.toUpperCase()})</span></div>`)}</div>
       <div class="grid g2 section">
@@ -48,6 +48,32 @@ const PANES = {
           ${o.unpricedProducts ? html`<div class="notice warn">${icon('alert')}<span>${o.unpricedProducts} offre(s) sans prix : elles restent invisibles tant que tu n'as pas fixé et validé un prix. <a href="#/admin/offres">Fixer les prix</a></span></div>` : ''}
           <div class="notice info">${icon('book')}<span>${o.bookChapters} chapitre(s) du livre en ligne. <a href="#/admin/livre">Importer le manuscrit</a></span></div>
           ${o.waveToValidate ? html`<div class="notice warn">${icon('clock')}<span>${o.waveToValidate} transfert(s) Wave à vérifier. <a href="#/admin/commandes">Voir</a></span></div>` : ''}</div></div>`);
+  },
+
+  async membres(el) {
+    const m = await get('/admin/members');
+    const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    const max = Math.max(1, ...m.byMonth.map(r => r.n));
+    const bar = (label, n, top) => html`<div class="row" style="gap:10px;align-items:center"><span class="small" style="width:132px;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${label}</span>
+      <span style="flex:1;height:10px;border-radius:99px;background:rgba(135,63,86,.1);overflow:hidden"><span style="display:block;height:100%;width:${Math.round(n / top * 100)}%;background:linear-gradient(90deg,#B5677F,#873F56);border-radius:99px"></span></span><b class="small" style="width:34px;text-align:right">${n}</b></div>`;
+    const ctop = Math.max(1, ...m.byCommunity.map(r => r.n));
+    mount(el, html`<div class="kpis">
+      <div class="card kpi"><b>${m.total}</b><span>membres inscrites</span></div>
+      <div class="card kpi"><b>${m.today}</b><span>nouvelles aujourd'hui</span></div>
+      <div class="card kpi"><b>${m.week}</b><span>nouvelles sur 7 jours</span></div>
+      <div class="card kpi"><b>${m.month}</b><span>nouvelles sur 30 jours</span></div>
+      <div class="card kpi"><b>${m.active7}</b><span>actives sur 7 jours</span></div>
+      <div class="card kpi"><b>${m.active30}</b><span>actives sur 30 jours</span></div>
+      <div class="card kpi"><b>${m.paid}</b><span>avec un accès payant</span></div>
+      <div class="card kpi"><b>${m.total - m.paid}</b><span>sans accès payant</span></div></div>
+      <p class="tiny muted">Ton compte de propriétaire n'est pas compté. « Actives » : membres qui ont ouvert l'application pendant la période.</p>
+      <div class="grid g2 section">
+        <div class="card pad stack"><h3>Inscriptions par mois</h3>${m.byMonth.length ? m.byMonth.map(r => { const [y, mo] = r.month.split('-'); return bar(`${MOIS[Number(mo) - 1]} ${y}`, r.n, max); }) : html`<p class="muted small">Aucune inscription pour le moment.</p>`}</div>
+        <div class="card pad stack"><h3>Membres par communauté</h3>${m.byCommunity.length ? m.byCommunity.map(r => bar(`${r.flag} ${r.name.replace(/^GirlySpace\s+/i, '')}`, r.n, ctop)) : html`<p class="muted small">Aucune communauté.</p>`}</div>
+        <div class="card pad stack"><h3>Accès payants</h3>${m.byAccess.length ? m.byAccess.map(r => html`<div class="row between"><span class="small">${m.areas[r.key] || r.key}</span><b>${r.n}</b></div>`) : html`<p class="muted small">Aucun accès payant pour le moment.</p>`}</div>
+        <div class="card pad stack"><h3>Dernières inscrites</h3>${m.latest.length ? m.latest.map(u => html`<div class="row between"><span class="small"><b>${u.first_name}</b> · @${u.username}</span><span class="tiny muted">${fmtDate(u.created_at)}</span></div>`) : html`<p class="muted small">Personne pour le moment.</p>`}
+          <a class="btn ghost sm" href="#/admin/comptes">Voir et rechercher tous les comptes</a></div>
+      </div>`);
   },
 
   async offres(el, reload) {

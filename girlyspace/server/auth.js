@@ -26,6 +26,10 @@ function loadUser(req, res, next) {
       req.user.role = 'owner';
       console.log('[propriétaire] compte reconnu et passé administratrice');
     }
+    // Dernière visite (au plus une écriture par heure), pour compter les membres actives dans l'administration
+    if (req.user && (!req.user.last_seen_at || Date.parse(req.user.last_seen_at.replace(' ', 'T') + 'Z') < Date.now() - 3600e3)) {
+      db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(req.user.id);
+    }
   }
   next();
 }

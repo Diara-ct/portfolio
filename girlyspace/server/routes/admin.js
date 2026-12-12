@@ -31,6 +31,27 @@ router.get('/overview', (req, res) => {
   });
 });
 
+// ---------- Membres : combien d'inscrites, nouvelles, actives, avec accès payant ----------
+router.get('/members', (req, res) => {
+  const n = (sql, ...a) => db.prepare(sql).get(...a).n;
+  const M = "FROM users WHERE role != 'owner'";
+  const paid = `SELECT DISTINCT user_id FROM entitlements WHERE revoked = 0 AND (expires_at IS NULL OR expires_at > datetime('now'))`;
+  res.json({
+    total: n(`SELECT COUNT(*) n ${M}`),
+    today: n(`SELECT COUNT(*) n ${M} AND date(created_at) = date('now')`),
+    week: n(`SELECT COUNT(*) n ${M} AND created_at > datetime('now','-7 days')`),
+    month: n(`SELECT COUNT(*) n ${M} AND created_at > datetime('now','-30 days')`),
+    active7: n(`SELECT COUNT(*) n ${M} AND last_seen_at > datetime('now','-7 days')`),
+    active30: n(`SELECT COUNT(*) n ${M} AND last_seen_at > datetime('now','-30 days')`),
+    paid: n(`SELECT COUNT(*) n ${M} AND id IN (${paid})`),
+    byMonth: db.prepare(`SELECT strftime('%Y-%m', created_at) month, COUNT(*) n ${M} AND created_at > date('now','start of month','-11 months') GROUP BY month ORDER BY month`).all(),
+    byAccess: db.prepare(`SELECT e.key, COUNT(DISTINCT e.user_id) n FROM entitlements e JOIN users u ON u.id = e.user_id AND u.role != 'owner' WHERE e.revoked = 0 AND (e.expires_at IS NULL OR e.expires_at > datetime('now')) GROUP BY e.key ORDER BY n DESC`).all(),
+    byCommunity: db.prepare('SELECT c.name, c.flag, COUNT(m.user_id) n FROM communities c LEFT JOIN community_members m ON m.community_id = c.id GROUP BY c.id ORDER BY n DESC, c.position').all(),
+    areas: require('../access').AREAS,
+    latest: db.prepare(`SELECT username, first_name, created_at ${M} ORDER BY id DESC LIMIT 8`).all(),
+  });
+});
+
 // ---------- Réglages ----------
 router.get('/settings', (req, res) => {
   res.json({

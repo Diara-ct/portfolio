@@ -399,6 +399,7 @@ if (!cols('moodboard_items').includes('beauty_id')) {
   db.pragma('foreign_keys = ON');
 }
 if (!cols('communities').includes('cover')) db.exec("ALTER TABLE communities ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
+if (!cols('users').includes('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 if (!cols('communities').includes('created_by')) db.exec('ALTER TABLE communities ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
 
 const getSetting = (key, fallback = null) => {
