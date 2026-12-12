@@ -18,7 +18,7 @@
 html.fx body { background: #F3EBE4; }
 
 /* ---------- Aurore vivante ---------- */
-.aurora { position: fixed; inset: -20vmax; z-index: -1; pointer-events: none; overflow: hidden; filter: blur(60px) saturate(1.15); opacity: .9; }
+.aurora { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; filter: blur(60px) saturate(1.15); opacity: .9; }
 .aurora i { position: absolute; border-radius: 50%; mix-blend-mode: multiply; will-change: transform; }
 .aurora i:nth-child(1) { width: 60vmax; height: 60vmax; left: 5%; top: 0; background: radial-gradient(circle, rgba(217, 174, 185, .85), transparent 65%); animation: au1 26s ease-in-out infinite alternate; }
 .aurora i:nth-child(2) { width: 55vmax; height: 55vmax; right: 0; top: 18%; background: radial-gradient(circle, rgba(216, 195, 165, .8), transparent 65%); animation: au2 32s ease-in-out infinite alternate; }

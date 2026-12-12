@@ -1,7 +1,7 @@
 import { html, mount, icon, state, toast, modal, busy, confirmDialog, avatar, fmtTime, fmtDate, $$ } from '../ui.js';
-import { get, post, del } from '../api.js';
+import { get, post, del, upload } from '../api.js';
 import { store, pageHead, errorState, requireLogin } from '../app.js';
-import { storyBar } from './stories.js';
+import { storyBar, prepare } from './stories.js';
 
 export async function home(view) {
   const { communities } = await get('/communities');
@@ -10,7 +10,8 @@ export async function home(view) {
     ${pageHead('Connect', { eyebrow: 'Communauté', sub: 'Une communauté par pays, des stories éphémères pour partager ton quotidien, et des conversations privées entre amies.',
       actions: store.me ? html`<a class="btn soft sm" href="#/messages">${icon('message')} Messages${store.dmUnread ? html` <span class="badge-dot">${store.dmUnread}</span>` : ''}</a>` : '' })}
     <section class="story-zone" id="stories"></section>
-    <h2 class="section" style="margin-bottom:14px">Les communautés</h2>
+    <div class="row section" style="justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0">Les communautés</h2>
+      ${store.me ? html`<button class="btn soft sm" id="newc">${icon('plus')} Créer une communauté</button>` : ''}</div>
     ${communities.length ? html`<div class="cgrid">${communities.map(c => html`<article class="ccard">
       <a class="cc-ph" href="${c.joined ? `#/connect/${c.id}` : `#/connect/${c.id}`}" aria-label="${c.name}">${cover(c)}</a>
       <div class="cc-body"><span class="cc-eyebrow">${c.flag} ${c.country}</span><h3>${c.name}</h3>
@@ -21,8 +22,47 @@ export async function home(view) {
     <p class="tiny muted section">Respecte les autres membres. Tu peux bloquer une personne ou signaler un message ou une story à tout moment ; un contenu signalé par plusieurs membres est automatiquement masqué. Les stories disparaissent définitivement après 24 h.</p>
   </div>`);
   if (store.me) storyBar(view.querySelector('#stories'), { communities });
+  view.querySelector('#newc')?.addEventListener('click', () => createCommunity(communities));
   $$('[data-join]', view).forEach(b => b.onclick = () => busy(b, async () => { await post(`/communities/${b.dataset.join}/join`); location.hash = `#/connect/${b.dataset.join}`; }));
   $$('[data-leave]', view).forEach(b => b.onclick = async () => { if (await confirmDialog('Quitter la communauté', 'Tu ne verras plus les messages de ce chat. Tu pourras le rejoindre à nouveau.', { ok: 'Quitter' })) busy(b, async () => { await post(`/communities/${b.dataset.leave}/leave`); home(view); }); });
+}
+
+// Création d'une communauté commune : ouverte à toutes, nom et pays uniques (vérifiés aussi par le serveur).
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function createCommunity(communities) {
+  const taken = new Set(communities.flatMap(c => [norm(c.country), norm(c.name)]));
+  modal('Créer une communauté', html`<form class="stack" novalidate>
+    <p class="hint" style="margin:0">La communauté sera commune : visible par toutes et ouverte à toutes les membres. Son nom et son pays doivent être différents de ceux des communautés existantes.</p>
+    <label class="field">Pays<input class="input" name="country" required minlength="2" maxlength="60" placeholder="Ex. Côte d'Ivoire" autocomplete="off"><span class="hint" data-w="country"></span></label>
+    <label class="field">Nom de la communauté<input class="input" name="name" required minlength="3" maxlength="80" placeholder="Ex. GirlySpace Côte d'Ivoire" autocomplete="off"><span class="hint" data-w="name"></span></label>
+    <label class="field">Drapeau <span class="muted">(facultatif)</span><input class="input" name="flag" maxlength="8" placeholder="Ex. 🇨🇮" autocomplete="off"></label>
+    <label class="field">Description <span class="muted">(facultatif)</span><textarea class="input" name="description" maxlength="500" rows="3" placeholder="En quelques mots, à qui s'adresse cette communauté"></textarea></label>
+    <label class="field">Photo de couverture <span class="muted">(facultatif)</span><input class="input" type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label>
+    <div class="form-error" hidden></div>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-close>Annuler</button><button class="btn">Créer la communauté</button></div></form>`, {
+    onMount(el, close) {
+      const f = el.querySelector('form');
+      const check = () => {
+        const msgs = { country: taken.has(norm(f.country.value)) ? 'Une communauté existe déjà pour ce pays.' : '', name: taken.has(norm(f.name.value)) ? 'Ce nom est déjà utilisé par une autre communauté.' : '' };
+        for (const k in msgs) { const w = el.querySelector(`[data-w=${k}]`); w.textContent = msgs[k]; w.style.color = msgs[k] ? 'var(--bordeaux)' : ''; }
+        return !msgs.country && !msgs.name;
+      };
+      f.country.oninput = f.name.oninput = check;
+      f.onsubmit = e => {
+        e.preventDefault();
+        const err = el.querySelector('.form-error');
+        if (f.country.value.trim().length < 2 || f.name.value.trim().length < 3) { err.textContent = 'Indique le pays et un nom d\'au moins 3 caractères.'; err.hidden = false; return; }
+        if (!check()) { err.textContent = 'Ce pays ou ce nom est déjà pris.'; err.hidden = false; return; }
+        busy(e.submitter, async () => {
+          const fd = new FormData();
+          for (const k of ['country', 'name', 'flag', 'description']) fd.append(k, f[k].value.trim());
+          if (f.cover.files[0]) fd.append('file', await prepare(f.cover.files[0], 1600), 'cover.jpg');
+          const r = await upload('/communities', fd);
+          close(); toast('Communauté créée ✦', 'ok'); location.hash = `#/connect/${r.id}`;
+        }, { errorEl: err });
+      };
+    },
+  });
 }
 
 function reportDialog(title, send) {

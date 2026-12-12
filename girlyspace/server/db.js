@@ -399,6 +399,7 @@ if (!cols('moodboard_items').includes('beauty_id')) {
   db.pragma('foreign_keys = ON');
 }
 if (!cols('communities').includes('cover')) db.exec("ALTER TABLE communities ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
+if (!cols('communities').includes('created_by')) db.exec('ALTER TABLE communities ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
 
 const getSetting = (key, fallback = null) => {
   const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);

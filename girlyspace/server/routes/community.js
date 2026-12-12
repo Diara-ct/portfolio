@@ -3,7 +3,7 @@
 // Protections : blocage, signalement, limitation de débit, longueur maximale, masquage automatique après signalements.
 const express = require('express');
 const { db } = require('../db');
-const { fail, str, intId, rateLimit, publicUser } = require('../util');
+const { fail, str, intId, rateLimit, publicUser, uploader, saveUpload, audit } = require('../util');
 const { requireAuth } = require('../auth');
 
 const router = express.Router();
@@ -19,6 +19,34 @@ router.get('/', (req, res) => {
   const rows = db.prepare('SELECT c.*, (SELECT COUNT(*) FROM community_members m WHERE m.community_id = c.id) AS members FROM communities c ORDER BY position, id').all();
   const mine = req.user ? new Set(db.prepare('SELECT community_id FROM community_members WHERE user_id = ?').all(req.user.id).map(r => r.community_id)) : new Set();
   res.json({ communities: rows.map(c => ({ id: c.id, country: c.country, name: c.name, flag: c.flag, cover: c.cover, description: c.description, members: c.members, joined: mine.has(c.id) })) });
+});
+
+// Création d'une communauté par une membre : elle est commune (visible et ouverte à toutes).
+// Ni son nom ni son pays ne peuvent reprendre ceux d'une communauté existante (accents, majuscules et ponctuation ignorés).
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function assertUnique({ country, name }, exceptId = 0) {
+  const all = db.prepare('SELECT id, country, name FROM communities WHERE id != ?').all(exceptId);
+  const taken = new Set(all.flatMap(c => [norm(c.country), norm(c.name)]));
+  if (country !== undefined && taken.has(norm(country))) fail(409, 'Une communauté existe déjà pour ce pays.', 'duplicate_country');
+  if (name !== undefined && taken.has(norm(name))) fail(409, 'Ce nom est déjà utilisé par une autre communauté.', 'duplicate_name');
+}
+router.post('/', requireAuth, rateLimit('community-create', 15, 3600e3, r => r.user.id), uploader('image'), (req, res) => {
+  const country = str(req.body?.country, { min: 2, max: 60, name: 'Le pays' });
+  const name = str(req.body?.name, { min: 3, max: 80, name: 'Le nom' });
+  const flag = str(req.body?.flag, { max: 8, optional: true, name: 'Le drapeau' }) || '';
+  const description = str(req.body?.description, { max: 500, optional: true, name: 'La description' }) || '';
+  if (!norm(country) || !norm(name)) fail(400, 'Indique un pays et un nom valides.');
+  if (req.user.role !== 'owner' && db.prepare('SELECT COUNT(*) n FROM communities WHERE created_by = ?').get(req.user.id).n >= 3) fail(429, 'Tu as déjà créé 3 communautés : c\'est le maximum par personne.', 'community_limit');
+  assertUnique({ country, name });
+  const cover = req.file ? `/api/media/${saveUpload(req.file, 'image', req.user.id, 'content')}` : '';
+  let id;
+  try { db.transaction(() => {
+    id = Number(db.prepare('INSERT INTO communities (country, name, flag, description, cover, created_by, position) VALUES (?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position),0)+1 FROM communities))')
+      .run(country, name, flag, description, cover, req.user.id).lastInsertRowid);
+    db.prepare('INSERT OR IGNORE INTO community_members (community_id, user_id) VALUES (?, ?)').run(id, req.user.id);
+  })(); } catch (e) { if (String(e.message).includes('UNIQUE')) fail(409, 'Une communauté existe déjà pour ce pays.', 'duplicate_country'); throw e; }
+  audit(req.user.id, 'community.create', `${id} ${name} (${country})`);
+  res.status(201).json({ id });
 });
 
 router.post('/:id/join', requireAuth, (req, res) => {
@@ -84,4 +112,4 @@ router.post('/messages/:mid/report', requireAuth, rateLimit('report', 20, 3600e3
   res.status(201).json({ ok: true });
 });
 
-module.exports = { router };
+module.exports = { router, assertUnique };

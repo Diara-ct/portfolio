@@ -215,6 +215,7 @@ function communityFields(b, e = {}) {
 const dupCountry = e => { if (String(e.message).includes('UNIQUE')) fail(409, 'Une communauté existe déjà pour ce pays.', 'duplicate_country'); throw e; };
 router.post('/communities', (req, res) => {
   const f = communityFields(req.body || {});
+  require('./community').assertUnique(f);
   try { db.prepare('INSERT INTO communities (country, name, flag, description, position) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(position),0)+1 FROM communities))').run(f.country, f.name, f.flag, f.description); } catch (e) { dupCountry(e); }
   res.status(201).json({ ok: true });
 });
@@ -222,6 +223,7 @@ router.patch('/communities/:id', (req, res) => {
   const c = db.prepare('SELECT * FROM communities WHERE id = ?').get(intId(req.params.id));
   if (!c) fail(404, 'Communauté introuvable.');
   const f = communityFields(req.body || {}, c);
+  require('./community').assertUnique(f, c.id);
   try { db.prepare('UPDATE communities SET country=?, name=?, flag=?, description=? WHERE id=?').run(f.country, f.name, f.flag, f.description, c.id); } catch (e) { dupCountry(e); }
   res.json({ ok: true });
 });

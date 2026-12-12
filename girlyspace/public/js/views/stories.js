@@ -1,7 +1,7 @@
 // Stories éphémères (24 h) : bulles, publication façon « instantané » (photo + selfie), visionneuse plein écran.
 // Les images sont dessinées dans un <canvas> à partir d'une réponse non mise en cache : pas d'<img> à enregistrer,
-// pas de menu « Enregistrer l'image », flou dès que l'application perd le focus, filigrane au nom de la lectrice.
-// Rien ne peut empêcher techniquement une capture d'écran du téléphone : ces mesures la découragent et la rendent traçable.
+// pas de menu « Enregistrer l'image », flou dès que l'application perd le focus, sans filigrane sur la photo.
+// Rien ne peut empêcher techniquement une capture d'écran du téléphone : ces mesures la découragent.
 import { html, mount, icon, toast, modal, busy, confirmDialog, avatar, $$ } from '../ui.js';
 import { get, post, del, upload, DEVICE } from '../api.js';
 import { store, go } from '../app.js';
@@ -50,7 +50,7 @@ export async function storyBar(el, options = {}) {
 }
 
 // ---------- Préparation des photos (redimensionnement + suppression des métadonnées EXIF/GPS) ----------
-async function prepare(file, max = 1440) {
+export async function prepare(file, max = 1440) {
   if (!file) return null;
   let bmp;
   try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
@@ -193,7 +193,6 @@ function viewer(groups, gi, reactions, onClose) {
       <div class="sv-stage">
         <canvas class="sv-main" aria-label="Photo de la story"></canvas>
         ${s.selfie ? html`<button class="sv-selfie" data-swap aria-label="Inverser les photos"><canvas></canvas></button>` : ''}
-        <div class="sv-wm" aria-hidden="true">${Array.from({ length: 6 }, () => html`<span>@${store.me.username}</span>`)}</div>
         <button class="sv-tap l" data-prev aria-label="Story précédente"></button><button class="sv-tap r" data-next aria-label="Story suivante"></button>
         <div class="sv-load"><div class="spinner"></div></div>
       </div>
