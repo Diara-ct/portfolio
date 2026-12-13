@@ -18,19 +18,47 @@ export async function friends(view) {
   bindFriendButtons(view, () => friends(view));
 }
 
+// Recherche générale (loupe en haut) : rubriques, chansons de la section Musique et membres
+const RUBRIQUES = [
+  ['#/musique', 'music', 'Musique', 'Les sons GirlySpace et leur histoire', 'musique chanson chansons son sons ecouter music song'],
+  ['#/move', 'move', 'Move', 'Séances et exercices', 'move sport seance seances exercice entrainement'],
+  ['#/nourish', 'nourish', 'Nourish', 'Recettes', 'nourish recette recettes cuisine manger'],
+  ['#/beauty', 'beauty', 'Beauty', 'Spots, onglerie et coiffures', 'beauty beaute ongles onglerie coiffure coiffures spots'],
+  ['#/inspo', 'inspo', 'Inspo', 'Moodboards', 'inspo inspiration moodboard moodboards'],
+  ['#/connect', 'connect', 'Connect', 'Communautés et stories', 'connect communaute communautes stories story'],
+  ['#/livre', 'book', 'Le livre', 'Ce que le cœur traverse', 'livre lire book ce que le coeur traverse'],
+];
+const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
 export async function search(view, _p, q) {
   if (!requireLogin(view)) return;
   mount(view, html`<div class="wrap narrow">
-    ${pageHead('Rechercher une membre', { back: '#/amies' })}
-    <div class="searchbar">${icon('search')}<input class="input" id="q" type="search" placeholder="Nom d'utilisatrice" autocomplete="off" autocapitalize="off" value="${q.q || ''}" aria-label="Nom d'utilisatrice"></div>
+    ${pageHead('Rechercher', { back: '#/' })}
+    <div class="searchbar">${icon('search')}<input class="input" id="q" type="search" placeholder="Une chanson, une artiste, une membre…" autocomplete="off" autocapitalize="off" value="${q.q || ''}" aria-label="Rechercher"></div>
     <div id="res" class="section"></div></div>`);
   const res = view.querySelector('#res');
+  let songs = null;
+  const songRow = s => html`<a class="card mu-row" href="#/musique/${s.id}" style="margin-bottom:8px"><div class="mu-cover">${s.youtubeId ? html`<img src="https://i.ytimg.com/vi/${s.youtubeId}/hqdefault.jpg" alt="" loading="lazy">` : html`<span>${icon('music')}</span>`}</div>
+    <span class="mu-txt"><b>${s.title}${s.explicit ? html` <span class="mu-e" aria-label="Contenu explicite">E</span>` : ''}</b><span>${s.artist}${s.album ? ` · ${s.album}` : ''}</span></span><span class="mu-play">${icon('play')}</span></a>`;
+  const head = (t, n) => html`<h3 class="section" style="margin:18px 0 8px">${t} <span class="muted small">(${n})</span></h3>`;
   const run = async v => {
-    if (v.replace(/^@/, '').length < 2) { mount(res, html`<p class="small muted center">Saisis au moins 2 caractères.</p>`); return; }
+    const k = norm(v.replace(/^@/, ''));
+    if (k.length < 2) {
+      mount(res, html`<p class="small muted center">Saisis au moins 2 caractères.</p>
+        <div class="chips" style="justify-content:center;flex-wrap:wrap"><a class="chip" href="#/musique">${icon('music', 'style="width:16px;height:16px"')} Musique</a></div>`);
+      return;
+    }
     mount(res, state('loading'));
     try {
+      songs ||= (await get('/music')).songs;
+      const rub = RUBRIQUES.filter(r => norm(`${r[2]} ${r[3]} ${r[4]}`).includes(k));
+      const mus = songs.filter(s => norm(`${s.title} ${s.artist} ${s.album} ${s.category} ${s.year || ''}`).includes(k));
       const { users } = await get(`/users/search?q=${encodeURIComponent(v)}`);
-      mount(res, users.length ? html`<div class="card">${users.map(person)}</div>` : state('empty', { title: 'Aucun résultat', text: 'Vérifie l\'orthographe du nom d\'utilisatrice.' }));
+      if (!rub.length && !mus.length && !users.length) { mount(res, state('empty', { title: 'Aucun résultat', text: 'Essaie un autre mot : un titre, une artiste ou un nom d\'utilisatrice.' })); return; }
+      mount(res, html`
+        ${rub.length ? html`${head('Rubriques', rub.length)}<div class="card">${rub.map(r => html`<a class="person" href="${r[0]}" style="border-bottom:1px solid var(--ligne);color:inherit;text-decoration:none"><span class="avatar" style="background:var(--bordeaux);color:#fff">${icon(r[1], 'style="width:20px;height:20px"')}</span><span style="flex:1"><span class="n">${r[2]}</span><br><span class="u">${r[3]}</span></span></a>`)}</div>` : ''}
+        ${mus.length ? html`${head('Musique', mus.length)}${mus.map(songRow)}` : ''}
+        ${users.length ? html`${head('Membres', users.length)}<div class="card">${users.map(person)}</div>` : ''}`);
       bindFriendButtons(res, () => run(v));
     } catch (e) { mount(res, state('error', { text: e.message })); }
   };

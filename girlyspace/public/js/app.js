@@ -46,7 +46,7 @@ function renderChrome() {
   dock(bnav, NAV.findIndex(([h]) => isOn(h)));
   mount(document.getElementById('topactions'), html`
     ${me ? html`
-      <a class="iconbtn" href="#/recherche" aria-label="Rechercher une utilisatrice">${icon('search')}</a>
+      <a class="iconbtn" href="#/recherche" aria-label="Rechercher">${icon('search')}</a>
       <a class="iconbtn" href="#/messages" aria-label="Messages privés">${icon('message')}${store.dmUnread ? html`<span class="badge">${store.dmUnread > 9 ? '9+' : store.dmUnread}</span>` : ''}</a>
       <a class="iconbtn" href="#/notifications" aria-label="Notifications">${icon('bell')}${store.unread ? html`<span class="badge">${store.unread > 9 ? '9+' : store.unread}</span>` : ''}</a>
       ${me.role === 'owner' ? html`<a class="iconbtn" href="#/admin" aria-label="Administration">${icon('shield')}</a>` : ''}
