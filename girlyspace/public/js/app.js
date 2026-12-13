@@ -9,7 +9,7 @@ export function setMe(user) { store.me = user; document.body.dataset.owner = use
 
 // ---------- Navigation ----------
 const NAV = [
-  ['#/', 'home', 'Accueil'], ['#/move', 'move', 'Move'], ['#/nourish', 'nourish', 'Nourish'], ['#/connect', 'connect', 'Connect'], ['#/profil', 'user', 'Profil'],
+  ['#/', 'home', 'Accueil'], ['#/move', 'move', 'Move'], ['#/nourish', 'nourish', 'Nourish'], ['#/musique', 'music', 'Musique'], ['#/connect', 'connect', 'Connect'], ['#/profil', 'user', 'Profil'],
 ];
 const SIDE = [
   ['#/', 'home', 'Accueil'], ['#/move', 'move', 'Move'], ['#/nourish', 'nourish', 'Nourish'], ['#/beauty', 'beauty', 'Beauty'],

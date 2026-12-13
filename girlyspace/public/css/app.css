@@ -87,7 +87,7 @@ p { margin: 0 0 .8em; }
 .wrap.narrow { max-width: 720px; }
 
 .bottomnav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr);
   height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b); background: rgba(255, 255, 255, .96); backdrop-filter: blur(14px);
   border-top: 1px solid var(--ligne); box-shadow: 0 -6px 24px rgba(88, 31, 50, .05);
 }

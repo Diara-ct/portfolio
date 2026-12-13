@@ -53,7 +53,7 @@ html.fx .bottomnav a.on { color: #fff; transform: translateY(-1px); }
 html.fx .bottomnav a.on::before { display: none; }
 html.fx .bottomnav a svg { transition: transform .45s var(--spring), filter .3s; }
 html.fx .bottomnav a.on svg { transform: scale(1.12); filter: drop-shadow(0 0 8px rgba(255, 220, 230, .7)); }
-html.fx .dock-ind { position: absolute; top: 7px; bottom: 7px; left: 6px; width: calc((100% - 12px) / 5); transform: translateX(calc(var(--i) * 100%)); transition: transform .55s var(--spring), opacity .3s; z-index: 0; pointer-events: none; }
+html.fx .dock-ind { position: absolute; top: 7px; bottom: 7px; left: 6px; width: calc((100% - 12px) / 6); transform: translateX(calc(var(--i) * 100%)); transition: transform .55s var(--spring), opacity .3s; z-index: 0; pointer-events: none; }
 html.fx .dock-ind::before { content: ''; position: absolute; inset: 0 5px; border-radius: 19px; background: linear-gradient(140deg, rgba(217, 174, 185, .55), rgba(135, 63, 86, .75)); box-shadow: 0 0 22px rgba(217, 174, 185, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
 html.fx .main { padding-bottom: calc(66px + var(--safe-b) + 40px); }
 html.fx .toasts { bottom: calc(66px + var(--safe-b) + 24px); }
@@ -381,3 +381,5 @@ label.field { font-size: 14.5px; }
 .uni .uni-ic { position: absolute; right: 18px; top: 18px; z-index: -1; color: rgba(255, 255, 255, .28); }
 .uni .uni-ic svg { width: 86px; height: 86px; }
 .universes .uni.book { grid-column: 1 / -1; }
+/* Barre du bas à 6 boutons : texte un peu plus petit sur les très petits écrans */
+@media (max-width: 359px) { .bottomnav a { font-size: 9.5px; letter-spacing: 0; } .bottomnav a svg { width: 21px; height: 21px; } html.fx .bottomnav { left: 8px; right: 8px; padding: 0 4px; } }
