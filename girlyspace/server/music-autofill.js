@@ -71,7 +71,7 @@ function cleanTitle(raw, artist) {
     if (i === 0) t = dash.slice(1).join(' - '); else if (i > 0) t = dash.slice(0, i).join(' - ');
   }
   t = t.replace(/[([][^)\]]*(official|officiel|clip|video|vid[eé]o|audio|visuali[sz]er|lyric|paroles|hd|4k|explicit|clean|prod\.?|directed|dir\.)[^)\]]*[)\]]/gi, '');
-  t = t.replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\s*\((visual mixtape|track\s*\d+|#\d+)\)/gi, '').replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
   return t.replace(/^[-–\s]+|[-–\s]+$/g, '') || String(raw).trim();
 }
 const key = t => norm(t.replace(/\(.*?\)|\[.*?\]|\b(feat|ft|featuring|avec|with)\b.*$/gi, ''));
@@ -192,8 +192,20 @@ function cleanupV4() {
   }
 }
 
+function cleanupV5() {
+  if (getSetting('music_cleanup_v5')) return;
+  setSetting('music_cleanup_v5', true);
+  const up = db.prepare('UPDATE songs SET title = ? WHERE lower(artist) = lower(?) AND title = ?');
+  for (const r of db.prepare("SELECT title FROM songs WHERE lower(artist) = 'tiakola' AND (title LIKE '%(Visual Mixtape)%' OR title LIKE '%(Track%' OR title LIKE '%(#%')").all())
+    up.run(r.title.replace(/\s*\((Visual Mixtape|Track\s*\d+|#\d+)\)/gi, '').trim(), 'Tiakola', r.title);
+  up.run('Lunettes (feat. MC Yoshi & Kokosvoice)', 'Triangle des Bermudes', 'Mauvais djo feat MC YOSHI & Kokosvoice - Lunettes');
+  up.run('APESHIT (The Carters)', 'Beyoncé', 'THE CARTERS - APESHIT');
+  up.run('Inmortal (Aventura)', 'Romeo Santos', 'Aventura - Inmortal');
+}
+
 function autoStart() {
   cleanupV4();
+  cleanupV5();
   if (!process.env.YOUTUBE_API_KEY) return;
   if (!getSetting('music_autofill_v1')) {
     setSetting('music_autofill_v1', true); setSetting('music_autofill_v2', true);
