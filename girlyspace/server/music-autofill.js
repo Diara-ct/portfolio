@@ -28,7 +28,7 @@ const DEFAULT_ARTISTS = [
   ['VJ', { q: 'VJ Sénégal', alt: ['vj officiel', 'vj senegal'], country: 'SN' }],
   ['Amadeus', { q: 'Amadeus Sénégal', alt: ['amadeus officiel', 'amadeus senegal'], country: 'SN' }],
   ['L2B', { q: 'L2B Pelican', alt: ['l2b officiel', 'l2b group', 'l2b music'], hints: ['Pelican', 'Nés pour briller'], count: 40 }],
-  ['Giveon'], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
+  ['Giveon', { count: 40 }], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
 for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
 const ALL_NAMES = () => DEFAULT_ARTISTS.flatMap(a => [a.name, ...(a.alt || [])]).map(norm);
