@@ -30,9 +30,20 @@ export async function artist(view, [slug]) {
     <div class="vy-hero">${vinyl(a, true)}<div class="stack" style="gap:6px"><span class="eyebrow">Vinyle GirlySpace</span><h1>${a.name}</h1>
       <span class="muted small">${songs.length} chanson${songs.length > 1 ? 's' : ''}</span>
       ${songs.length ? html`<a class="btn" href="#/musique/${songs[0].id}" style="align-self:flex-start">${icon('play')} Tout écouter</a>` : ''}</div></div>
+    ${Object.values(a.bio || {}).some(Boolean) ? html`<section class="card pad stack" style="margin-bottom:16px">
+      <div class="row between" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">Biographie</h3>
+        <div class="seg" role="tablist" aria-label="Langue">${LANGS.map(([k, l]) => html`<button data-bl="${k}" role="tab">${l}</button>`)}</div></div>
+      <div id="bio" class="mu-about"></div></section>` : ''}
     <ol class="card mu-tracks">${songs.map((s, i) => html`<li><a href="#/musique/${s.id}"><span class="n">${i + 1}</span>
       <span class="mu-txt"><b>${s.title} ${explicitTag(s)}</b><span>${[s.album, s.year].filter(Boolean).join(' · ')}</span></span><span class="mu-play sm">${icon('play')}</span></a></li>`)}</ol>
   </div>`);
+  const bio = view.querySelector('#bio');
+  if (bio) {
+    let lang = ['fr', 'en', 'es'].includes(localStorage.getItem('gs-mu-lang')) ? localStorage.getItem('gs-mu-lang') : 'fr';
+    const show = () => { mount(bio, html`${(a.bio[lang] || a.bio.fr || '').split(/\n{2,}/).map(p => html`<p>${p}</p>`)}`); $$('[data-bl]', view).forEach(x => { x.classList.toggle('on', x.dataset.bl === lang); x.setAttribute('aria-selected', x.dataset.bl === lang); }); };
+    $$('[data-bl]', view).forEach(b => b.onclick = () => { lang = b.dataset.bl; localStorage.setItem('gs-mu-lang', lang); show(); });
+    show();
+  }
 }
 
 // Pilotage du lecteur YouTube par messages (sans script externe) : lecture automatique,

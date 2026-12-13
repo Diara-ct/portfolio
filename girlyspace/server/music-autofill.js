@@ -206,6 +206,7 @@ async function fillArtist(a) {
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
   const exists = db.prepare('SELECT 1 FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
   if (!exists) db.prepare('INSERT INTO music_artists (name, slug, color, position) VALUES (?, ?, ?, ?)').run(a.name, slugify(a.name), PALETTE[(maxPos + 1) % PALETTE.length], maxPos + 1);
+  try { require('./seed').applyBios(); } catch { /* facultatif */ }
   // Pochette fournie par la propriétaire (public/img/vinyles/<slug>.jpg)
   if (require('fs').existsSync(require('path').join(__dirname, '..', 'public', 'img', 'vinyles', `${slugify(a.name)}.jpg`))) db.prepare("UPDATE music_artists SET image = ? WHERE lower(name) = lower(?) AND image = ''").run(`/img/vinyles/${slugify(a.name)}.jpg`, a.name);
   const art = db.prepare('SELECT * FROM music_artists WHERE lower(name) = lower(?)').get(a.name);

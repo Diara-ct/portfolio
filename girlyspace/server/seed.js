@@ -194,6 +194,15 @@ function seedMusic() {
   try { files = fs.readdirSync(dir).filter(f => f.endsWith('.jpg')); } catch { /* aucun dossier */ }
   const setImg = db.prepare("UPDATE music_artists SET image = ? WHERE slug = ? AND image = ''");
   for (const f of files) setImg.run(`/img/vinyles/${f}`, f.replace(/\.jpg$/, ''));
+  applyBios();
 }
 
-module.exports = { seed, importManuscript };
+/** Biographies des artistes (content/music/bios.json), posées seulement si la propriétaire n'en a pas écrit. */
+function applyBios() {
+  let bios = {};
+  try { bios = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'content', 'music', 'bios.json'), 'utf8')); } catch { return; }
+  const up = db.prepare("UPDATE music_artists SET bio_fr = ?, bio_en = ?, bio_es = ? WHERE slug = ? AND bio_fr = '' AND bio_en = '' AND bio_es = ''");
+  for (const [slug, [fr, en, es]] of Object.entries(bios)) up.run(fr, en, es, slug);
+}
+
+module.exports = { seed, importManuscript, applyBios };

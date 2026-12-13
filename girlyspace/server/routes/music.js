@@ -34,7 +34,8 @@ router.get('/artiste/:slug', (req, res) => {
   const rows = published();
   const a = artists(rows).find(x => x.slug === String(req.params.slug));
   if (!a) fail(404, 'Artiste introuvable.');
-  res.json({ artist: a, songs: rows.filter(s => s.artist.toLowerCase() === a.name.toLowerCase()).map(out) });
+  const m = db.prepare('SELECT bio_fr, bio_en, bio_es FROM music_artists WHERE slug = ?').get(a.slug) || {};
+  res.json({ artist: { ...a, bio: { fr: m.bio_fr || '', en: m.bio_en || '', es: m.bio_es || '' } }, songs: rows.filter(s => s.artist.toLowerCase() === a.name.toLowerCase()).map(out) });
 });
 router.get('/:id', (req, res) => {
   const s = db.prepare('SELECT * FROM songs WHERE id = ? AND published = 1').get(intId(req.params.id));

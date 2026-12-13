@@ -87,6 +87,18 @@ router.post('/music/artist/:slug/cover', uploader('image'), (req, res) => {
   if (old) deleteUpload(Number(old));
   res.json({ image: `/api/media/${up}` });
 });
+router.patch('/music/artist/:slug', (req, res) => {
+  const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
+  if (!a) fail(404, 'Vinyle introuvable.');
+  const b = req.body || {}, t = (k, e) => (b[k] !== undefined ? str(b[k], { max: 3000, optional: true, name: 'La biographie' }) || '' : e);
+  db.prepare('UPDATE music_artists SET bio_fr = ?, bio_en = ?, bio_es = ? WHERE id = ?').run(t('bioFr', a.bio_fr), t('bioEn', a.bio_en), t('bioEs', a.bio_es), a.id);
+  res.json({ ok: true });
+});
+router.get('/music/artist/:slug', (req, res) => {
+  const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
+  if (!a) fail(404, 'Vinyle introuvable.');
+  res.json({ artist: a });
+});
 router.delete('/music/artist/:slug', (req, res) => {
   const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
   const name = a?.name || null;
