@@ -10,6 +10,7 @@ const shop = require('./routes/shop');
 
 function createApp() {
   seed();
+  require('./music-autofill').autoStart();
   const app = express();
   app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false);
   app.disable('x-powered-by');

@@ -64,6 +64,28 @@ router.patch('/songs/:id', (req, res) => {
   db.prepare('UPDATE songs SET title=@title, artist=@artist, album=@album, year=@year, category=@category, youtube_id=@youtube_id, explicit=@explicit, about_fr=@about_fr, about_en=@about_en, about_es=@about_es, published=@published WHERE id=@id').run({ ...f, id: e.id });
   res.json({ ok: true });
 });
+// Remplissage automatique depuis les chaînes officielles (clé YOUTUBE_API_KEY sur le serveur)
+const autofill = require('../music-autofill');
+router.get('/music/autofill', (req, res) => res.json({ hasKey: !!process.env.YOUTUBE_API_KEY, ...autofill.status() }));
+router.post('/music/autofill', async (req, res) => {
+  const b = req.body || {};
+  let artists;
+  if (b.name !== undefined) {
+    const name = str(b.name, { min: 1, max: 80, name: 'Le nom de l\'artiste' });
+    const count = Math.min(50, Math.max(1, Number(b.count) || 20));
+    artists = [{ name, count }];
+  }
+  try { await autofill.run(artists); } catch (e) { fail(400, e.message); }
+  res.json({ ok: true });
+});
+router.delete('/music/artist/:slug', (req, res) => {
+  const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
+  const name = a?.name || null;
+  if (!name) fail(404, 'Vinyle introuvable.');
+  const r = db.prepare('DELETE FROM songs WHERE lower(artist) = lower(?)').run(name);
+  db.prepare('DELETE FROM music_artists WHERE id = ?').run(a.id);
+  res.json({ ok: true, removed: r.changes });
+});
 router.delete('/songs/:id', (req, res) => { db.prepare('DELETE FROM songs WHERE id = ?').run(intId(req.params.id)); res.json({ ok: true }); });
 
 // ---------- Membres : combien d'inscrites, nouvelles, actives, avec accès payant ----------

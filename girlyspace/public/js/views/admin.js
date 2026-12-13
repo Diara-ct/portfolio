@@ -344,7 +344,9 @@ const PANES = {
   },
 
   async musique(el, reload) {
-    const { songs } = await get('/admin/songs');
+    const [{ songs: allSongs }, auto, pub] = await Promise.all([get('/admin/songs'), get('/admin/music/autofill'), get('/music')]);
+    const cur = sessionStorage.getItem('gs-adm-artist') || '';
+    const songs = cur ? allSongs.filter(x => x.artist === cur) : allSongs;
     const form = (x = {}) => html`<div class="grid g2"><label class="field">Titre<input class="input" name="title" required maxlength="120" value="${x.title || ''}"></label><label class="field">Artiste<input class="input" name="artist" required maxlength="120" value="${x.artist || ''}"></label></div>
       <div class="grid g2"><label class="field">Album<input class="input" name="album" maxlength="120" value="${x.album || ''}"></label><label class="field">Année<input class="input" name="year" type="number" min="1900" max="2100" value="${x.year || ''}"></label></div>
       <label class="field">Catégorie <span class="hint">ex. Confiance en soi, Pour ta séance, Chill</span><input class="input" name="category" maxlength="60" value="${x.category || ''}"></label>
@@ -356,7 +358,20 @@ const PANES = {
       <label class="check"><input type="checkbox" name="explicit" ${x.explicit ? 'checked' : ''}> Contenu explicite</label>
       <label class="check"><input type="checkbox" name="published" ${x.published !== false ? 'checked' : ''}> Publiée</label>`;
     const data = f => { const d = formData(f); d.explicit = f.explicit.checked; d.published = f.published.checked; return d; };
-    mount(el, html`<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" id="new">${icon('plus')} Nouvelle chanson</button></div>
+    mount(el, html`<div class="card pad stack" style="margin-bottom:16px"><h3>Remplissage automatique</h3>
+        ${auto.hasKey ? html`<p class="small muted" style="margin:0">Les vinyles se remplissent depuis les chaînes YouTube officielles des artistes : clips, audios et visualizers officiels uniquement, moitié anciennes et moitié récentes, les plus écoutées.</p>`
+          : html`<div class="notice warn">${icon('alert')}<span>Ajoute la clé YouTube dans Render (variable <b>YOUTUBE_API_KEY</b>) pour activer le remplissage automatique.</span></div>`}
+        ${auto.running ? html`<div class="notice info">${icon('clock')}<span>Remplissage en cours… <a href="#/admin/musique" id="refresh">Actualiser</a></span></div>` : ''}
+        ${auto.log?.length ? html`<details ${auto.running ? 'open' : ''}><summary class="small" style="cursor:pointer;font-weight:600">Rapport${auto.finishedAt ? ` du ${new Date(auto.finishedAt).toLocaleString('fr-FR')}` : ''} (${auto.log.length} ligne${auto.log.length > 1 ? 's' : ''})</summary><ul class="small" style="margin:8px 0 0;padding-left:18px">${auto.log.map(l => html`<li>${l}</li>`)}</ul></details>` : ''}
+        ${auto.hasKey ? html`<form class="row" id="addart" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="field" style="flex:1 1 180px;margin:0">Ajouter un artiste<input class="input" name="name" required maxlength="80" placeholder="Nom exact de l'artiste"></label>
+          <label class="field" style="width:96px;margin:0">Chansons<input class="input" name="count" type="number" min="1" max="50" value="20"></label><button class="btn sm" ${auto.running ? 'disabled' : ''}>${icon('music')} Remplir</button></form>` : ''}
+      </div>
+      <div class="card pad stack" style="margin-bottom:16px"><h3>Vinyles (${pub.artists.length})</h3>
+        ${pub.artists.map(a => html`<div class="row between" style="gap:8px"><span class="small"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${a.color};vertical-align:-1px;margin-right:6px"></span><b>${a.name}</b> · ${a.count} chanson${a.count > 1 ? 's' : ''}</span>
+          <span class="row" style="gap:6px"><a class="btn ghost sm" href="#/musique/artiste/${a.slug}">Voir</a><button class="iconbtn" data-rmart="${a.slug}" data-n="${a.name}" aria-label="Supprimer le vinyle">${icon('trash')}</button></span></div>`)}
+      </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap"><select class="input" id="fart" style="max-width:240px"><option value="">Toutes les chansons (${allSongs.length})</option>${[...new Set(allSongs.map(x => x.artist))].map(n => html`<option value="${n}" ${n === cur ? 'selected' : ''}>${n}</option>`)}</select>
+        <button class="btn sm" id="new">${icon('plus')} Nouvelle chanson</button></div>
       <div class="card">${songs.length ? songs.map(x => html`<div class="person" style="border-bottom:1px solid var(--ligne);gap:12px;flex-wrap:wrap">
         <span style="width:56px;height:56px;flex:0 0 auto;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,#A06275,#581F32);display:grid;place-items:center;color:#fff">${x.youtubeId ? html`<img src="https://i.ytimg.com/vi/${x.youtubeId}/hqdefault.jpg" alt="" style="width:100%;height:100%;object-fit:cover">` : icon('music', 'style="width:24px;height:24px"')}</span>
         <span style="flex:1;min-width:0"><span class="n">${x.title}</span><br><span class="u">${x.artist}${x.category ? ` · ${x.category}` : ''}</span><br>
@@ -364,6 +379,11 @@ const PANES = {
         <span class="row" style="gap:6px;flex:1 1 100%;justify-content:flex-end"><a class="btn ghost sm" href="#/musique/${x.id}">Voir</a><button class="btn soft sm" data-ed="${x.id}">Modifier</button><button class="iconbtn" data-rm="${x.id}" aria-label="Supprimer">${icon('trash')}</button></span></div>`)
         : html`<div class="pad">${state('empty', { title: 'Aucune chanson' })}</div>`}</div>`);
     el.querySelector('#new').onclick = () => formModal('Nouvelle chanson', form(), async f => { await post('/admin/songs', data(f)); reload(); });
+    el.querySelector('#fart').onchange = e => { sessionStorage.setItem('gs-adm-artist', e.target.value); reload(); };
+    el.querySelector('#refresh')?.addEventListener('click', e => { e.preventDefault(); reload(); });
+    el.querySelector('#addart')?.addEventListener('submit', e => { e.preventDefault(); const f = e.target; busy(e.submitter, async () => { await post('/admin/music/autofill', { name: f.name.value.trim(), count: Number(f.count.value) }); toast('Remplissage lancé. Actualise dans une minute.', 'ok'); reload(); }); });
+    $$('[data-rmart]', el).forEach(b => b.onclick = async () => { if (await confirmDialog(`Supprimer le vinyle ${b.dataset.n}`, 'Toutes ses chansons seront retirées de la section Musique.', { danger: true, ok: 'Supprimer' })) busy(b, async () => { await del(`/admin/music/artist/${b.dataset.rmart}`); reload(); }); });
+    if (auto.running) setTimeout(() => { if (el.isConnected && location.hash.startsWith('#/admin/musique')) reload(); }, 8000);
     $$('[data-ed]', el).forEach(b => b.onclick = () => { const x = songs.find(y => String(y.id) === b.dataset.ed); formModal('Modifier la chanson', form(x), async f => { await patch(`/admin/songs/${x.id}`, data(f)); reload(); }); });
     $$('[data-rm]', el).forEach(b => b.onclick = async () => { if (await confirmDialog('Supprimer la chanson', 'Elle disparaîtra de la section Musique.', { danger: true, ok: 'Supprimer' })) busy(b, async () => { await del(`/admin/songs/${b.dataset.rm}`); reload(); }); });
   },
