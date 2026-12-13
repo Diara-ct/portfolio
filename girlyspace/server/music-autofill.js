@@ -49,7 +49,13 @@ async function yt(path, params) {
 // La chaîne officielle : celle qui publie les clips officiels de l'artiste et dont le nom correspond (ou « …VEVO »)
 async function findChannel(a) {
   if (a.topicOnly) return [];
-  const list = await findChannel0(a);
+  let list = await findChannel0(a);
+  if (list?.length > 1) {
+    const st = await yt('channels', { part: 'statistics', id: list.map(c => c.id).join(',') });
+    const subs = new Map((st.items || []).map(c => [c.id, Number(c.statistics.subscriberCount || 0)]));
+    const top = Math.max(...list.map(c => subs.get(c.id) || 0));
+    list = list.filter((c, i) => i === 0 || (subs.get(c.id) || 0) >= Math.max(20000, top * 0.05));
+  }
   if (!list?.length || !a.country) return list;
   const st = await yt('channels', { part: 'snippet', id: list.map(c => c.id).join(',') });
   const okId = new Set((st.items || []).filter(c => c.snippet.country === a.country || /s[ée]n[ée]gal|dakar|wolof|mbalax/i.test(`${c.snippet.title} ${c.snippet.description}`)).map(c => c.id));
@@ -98,6 +104,7 @@ function cleanTitle(raw, artist) {
   }
   t = t.replace(/[([][^)\]]*(official|officiel|clip|video|vid[eé]o|audio|visuali[sz]er|lyric|paroles|hd|4k|explicit|clean|prod\.?|directed|dir\.)[^)\]]*[)\]]/gi, '');
   t = t.replace(/\s*-\s*(official|officiel|vevo|clip)[^-]*$/i, '').replace(/\s*\((visual mixtape|track\s*\d+|#\d+)\)/gi, '').replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\s*@[\w.]+/g, '').replace(/\s+x\s*$/i, '');
   t = t.replace(/\b(ft\.?|feat\.?)\s+([^()]+?)\s+\1\s+\2\b/gi, '$1 $2').replace(/\s+\)/g, ')').replace(/\(\s*\)/g, '');
   return t.replace(/^[-–\s]+|[-–\s]+$/g, '') || String(raw).trim();
 }
@@ -295,7 +302,33 @@ function resumePending() {
   run(list).catch(e => console.log('[musique auto]', e.message));
 }
 
+function cleanupV11() {
+  if (getSetting('music_cleanup_v11')) return;
+  setSetting('music_cleanup_v11', true);
+  const del = db.prepare('DELETE FROM songs WHERE lower(artist) = lower(?) AND title = ?');
+  for (const t of ["Aya Nakamura : Haut Niveau. Le portrait produit par Lancôme", 'zk faet aya nakamura bébé', 'Skyboyz ko an woni dho audio officiel (NTG224+)', 'jolie nana aya nakamura',
+    'Fodé baro a gnegnere ma clips vidéo officielle djondjikke production', 'Aya Nakamura Pompom 144P', 'ANS-T CRAZY AUDIO OFFICIEL (nouveaux type de Guinée)', "J’crois que c’est l’heure 💎"]) del.run('Aya Nakamura', t);
+  for (const t of ['TAWFÉEX - EMISSION TAWFEEX', 'Yaay Jêrêjef - Video remerciement #summertour2024', 'Préparation en route vers Bercy: Pot Porri', 'Préparation en route vers Bercy: Oh Boy', 'Préparation en route vers Bercy: Immigré & Tukki']) del.run('Youssou Ndour', t);
+  del.run('Wally Seck', 'Studio Session');
+  const ren = db.prepare('UPDATE songs SET title = ? WHERE lower(artist) = lower(?) AND title = ?');
+  for (const [a, o, n] of [
+    ['Youssou Ndour', 'CLIP - TÉLÉPATHIE- VIDEO OFFICIELLE GRAND BAL 2025', 'Télépathie'], ['Youssou Ndour', 'CLIP OFFICIEL INSISTÉEL.', 'Insistéel'], ['Youssou Ndour', 'CLIP - BUKKI YI PLUS', 'Bukki Yi Plus'],
+    ['Youssou Ndour', 'TATAGAL - Clip Officiel - Decembre 2021', 'Tatagal'], ['Youssou Ndour', 'Fiitey - Mbargueth - 21 Novembre 2020', 'Fiitey'], ['Youssou Ndour', 'MOOL - ALBUM - MBALAX', 'Mool'],
+    ['Youssou Ndour', 'Fay bor - ALBUM - MBALAX', 'Fay Bor'], ['Youssou Ndour', 'Ballago ndoumbé yatma - ALBUM - MBALAX', 'Ballago Ndoumbé Yatma'], ['Youssou Ndour', 'XAWARÉ - SADIO MANÉ - Grand Bal 2020', 'Xawaré (Sadio Mané)'],
+    ['Youssou Ndour', 'Saint-Valentin - Lyrics', 'Saint-Valentin'], ['Youssou Ndour', 'YEKSIL REMIX', 'Yeksil (Remix)'],
+    ['Ashs The Best', 'Ashs The best- Ci Ioe La Miir', 'Ci Ioe La Miir'], ['VJ', 'VJ : 10', '10'],
+    ['Amadeus', 'Amadeus - Boulma Sagané', 'Boulma Sagané'], ['Amadeus', 'Amadeus - Doumala Fowé', 'Doumala Fowé'], ['Amadeus', 'Amadeus - Méritewoumala', 'Méritewoumala'],
+    ['Amadeus', 'Jëli feat @officielwallyseck', 'Jëli (feat. Wally Seck)'], ['Amadeus', 'du ma ku ndaw feat @BMJaay & @khadimtempsofficiel', 'Du ma ku ndaw'],
+    ['L2B', "C'est Quoi Ton Délire feat. D2 x @Keblackofficiel x @Genezio__", "C'est Quoi Ton Délire (feat. Keblack & Genezio)"],
+    ['Quavo', 'Quavo & T.I. - Backwards', 'Backwards (avec T.I.)'], ['Quavo', 'Quavo - Honey Bun', 'Honey Bun'],
+    ['Dadju', 'AMBASSADEUR (ANIMATEUR : BRIGADE)', 'Ambassadeur'], ['Tiakola', 'Pousse Toi (Cover Acoustique)', 'Pousse Toi (acoustique)'],
+  ]) ren.run(n, a, o);
+  for (const a of db.prepare('SELECT m.name, m.image, (m.bio_fr != \'\') bio, (SELECT COUNT(*) FROM songs s WHERE lower(s.artist) = lower(m.name)) n FROM music_artists m ORDER BY m.position').all())
+    console.log(`[musique vérif] ${a.name} : ${a.n} chansons · pochette ${a.image ? 'oui' : 'NON'} · bio ${a.bio ? 'oui' : 'NON'}`);
+}
+
 function autoStart() {
+  cleanupV11();
   cleanupV4();
   cleanupV5();
   cleanupV7();
