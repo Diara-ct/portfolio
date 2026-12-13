@@ -27,7 +27,7 @@ const DEFAULT_ARTISTS = [
   ['Ashs The Best', { q: 'Ashs The Best', alt: ['ash the best', 'ashs the best officiel'], country: 'SN' }],
   ['VJ', { q: 'VJ Sénégal', alt: ['vj officiel', 'vj senegal'], country: 'SN' }],
   ['Amadeus', { q: 'Amadeus Sénégal', alt: ['amadeus officiel', 'amadeus senegal'], country: 'SN' }],
-  ['L2B', { q: 'L2B Sénégal', alt: ['l2b officiel', 'l2b senegal'], country: 'SN', count: 40 }],
+  ['L2B', { q: 'L2B Pelican', alt: ['l2b officiel', 'l2b group', 'l2b music'], hints: ['Pelican', 'Nés pour briller'], count: 40 }],
   ['Giveon'], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
 for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
@@ -311,6 +311,12 @@ function autoStart() {
     const p = getSetting('music_pending') || { names: [] };
     const names = [...new Set([...(p.names || []), 'Giveon', 'Cardi B', 'Tayc', 'Dadju', 'Aya Nakamura', 'Tiakola', 'Rihanna', 'Beyoncé'])];
     setSetting('music_pending', { names, after: p.after || nextReset() });
+  }
+  if (!getSetting('music_l2b_v9')) {
+    // L2B est un trio de rap français (Champigny-sur-Marne), pas un artiste sénégalais : biographie corrigée
+    setSetting('music_l2b_v9', true);
+    try { const b = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'content', 'music', 'bios.json'), 'utf8')).l2b;
+      db.prepare('UPDATE music_artists SET bio_fr = ?, bio_en = ?, bio_es = ? WHERE slug = ?').run(b[0], b[1], b[2], 'l2b'); } catch { /* facultatif */ }
   }
   setTimeout(resumePending, 20e3);
   setInterval(resumePending, 3600e3).unref?.();
