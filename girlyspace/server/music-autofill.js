@@ -30,7 +30,7 @@ const DEFAULT_ARTISTS = [
   ['L2B', { q: 'L2B Pelican', alt: ['l2b officiel', 'l2b group', 'l2b music'], hints: ['Pelican', 'Nés pour briller'], count: 40 }],
   ['Giveon', { count: 40 }], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
-for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
+for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola', 'Mac Miller', 'Ninho']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
 const ALL_NAMES = () => DEFAULT_ARTISTS.flatMap(a => [a.name, ...(a.alt || [])]).map(norm);
 
 let job = { running: false, log: [], startedAt: null, finishedAt: null };
@@ -317,6 +317,12 @@ function autoStart() {
     setSetting('music_l2b_v9', true);
     try { const b = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'content', 'music', 'bios.json'), 'utf8')).l2b;
       db.prepare('UPDATE music_artists SET bio_fr = ?, bio_en = ?, bio_es = ? WHERE slug = ?').run(b[0], b[1], b[2], 'l2b'); } catch { /* facultatif */ }
+  }
+  if (!getSetting('music_pending_v10')) {
+    // 40 chansons aussi pour Mac Miller et Ninho
+    setSetting('music_pending_v10', true);
+    const p = getSetting('music_pending') || { names: [] };
+    setSetting('music_pending', { names: [...new Set([...(p.names || []), 'Mac Miller', 'Ninho'])], after: p.after || nextReset() });
   }
   setTimeout(resumePending, 20e3);
   setInterval(resumePending, 3600e3).unref?.();
