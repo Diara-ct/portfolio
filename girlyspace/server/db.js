@@ -416,6 +416,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS songs (
   position INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 )`);
+db.exec(`CREATE TABLE IF NOT EXISTS music_artists (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  slug TEXT NOT NULL UNIQUE,
+  color TEXT NOT NULL DEFAULT '#873F56',
+  position INTEGER NOT NULL DEFAULT 0
+)`);
 if (!cols('users').includes('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 if (!cols('communities').includes('created_by')) db.exec('ALTER TABLE communities ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
 

@@ -157,6 +157,7 @@ route(/^\/inspo$/, vf('inspo', 'home'));
 route(/^\/inspo\/moodboard\/(\d+)$/, vf('inspo', 'board'));
 route(/^\/musique$/, vf('music', 'home'));
 route(/^\/musique\/(\d+)$/, vf('music', 'song'));
+route(/^\/musique\/artiste\/([\w-]+)$/, vf('music', 'artist'));
 route(/^\/connect$/, vf('connect', 'home'));
 route(/^\/connect\/(\d+)$/, vf('connect', 'chat'));
 route(/^\/messages$/, vf('messages', 'inbox'));

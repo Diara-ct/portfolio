@@ -1,0 +1,27 @@
+{
+  "_note": "Catalogue Musique : vidéos des chaînes officielles des artistes (ou de leur maison de disques). [titre, identifiant YouTube, année, album]. Aucune parole n'est stockée.",
+  "artists": [
+    { "name": "Doja Cat", "color": "#D6336C", "songs": [
+      ["Ain't Shit", "13MvatpPQv4", 2021, "Planet Her"],
+      ["Say So", "pok8H_KF1FA", 2019, "Hot Pink"],
+      ["Kiss Me More (feat. SZA)", "0EVVKs6DQLo", 2021, "Planet Her"],
+      ["Paint The Town Red", "m4_9TFeMfJE", 2023, "Scarlet"],
+      ["Jealous Type", "lv1MwS56aCo", 2025, ""],
+      ["Woman", "yxW5yuzVi8w", 2021, "Planet Her"],
+      ["Streets", "jJdlgKzVsnI", 2019, "Hot Pink"],
+      ["Agora Hills", "0c66ksfigtU", 2023, "Scarlet"],
+      ["Need to Know", "dI3xkL7qUAc", 2021, "Planet Her"],
+      ["Juicy", "YIALlhlyqO4", 2019, "Hot Pink"],
+      ["Mooo!", "mXnJqYwebF8", 2018, ""],
+      ["Get Into It (Yuh)", "9Ko-nEYJ1GE", 2021, "Planet Her"],
+      ["You Right (with The Weeknd)", "JXgV1rXUoME", 2021, "Planet Her"],
+      ["Vegas", "QZp2biJul1c", 2022, "Elvis (bande originale)"],
+      ["Like That (feat. Gucci Mane)", "XEJLuJyxLDE", 2020, "Hot Pink"],
+      ["Rules", "UVadfCxNnoY", 2019, "Hot Pink"],
+      ["Bottom Bitch", "ik0qg-O_2DM", 2019, "Hot Pink"],
+      ["Go To Town", "TLiGA_wrNp0", 2018, "Amala"],
+      ["Planet Her", "5_5EyTI_lGs", 2021, "Planet Her"],
+      ["So High", "8LJsMUkxIWY", 2014, ""]
+    ]}
+  ]
+}

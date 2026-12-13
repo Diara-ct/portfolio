@@ -134,6 +134,7 @@ function seed() {
       setSetting('seeded_music_video_v1', true);
     }
   })();
+  seedMusic();
   seedBook();
   seedLaunchCodes();
   seedGallery();
@@ -160,6 +161,34 @@ function seedGallery() {
     setSetting('gallery_version', m.version);
   })();
   console.log(`[galerie] ${n} photo(s) ajoutée(s)`);
+}
+
+/** MUSIQUE : catalogue (content/music/catalog.json). Chaque chanson n'est ajoutée qu'une fois : si la propriétaire la supprime, elle ne revient pas. */
+function seedMusic() {
+  const file = path.join(__dirname, '..', 'content', 'music', 'catalog.json');
+  let cat;
+  try { cat = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return; }
+  const slug = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const seen = new Set(getSetting('music_catalog_seen', []));
+  let added = 0;
+  db.transaction(() => {
+    const upA = db.prepare('INSERT INTO music_artists (name, slug, color, position) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET color = excluded.color, position = excluded.position');
+    const exists = db.prepare('SELECT 1 FROM songs WHERE lower(artist) = lower(?) AND lower(title) = lower(?)');
+    const insS = db.prepare('INSERT INTO songs (title, artist, album, year, youtube_id, position) VALUES (?, ?, ?, ?, ?, ?)');
+    const fixPos = db.prepare("UPDATE songs SET position = ?, album = CASE WHEN album = '' THEN ? ELSE album END WHERE lower(artist) = lower(?) AND lower(title) = lower(?)");
+    cat.artists.forEach((a, ai) => {
+      upA.run(a.name, slug(a.name), a.color || '#873F56', ai);
+      a.songs.forEach(([title, yt, year, album], si) => {
+        const key = `${a.name}|${title}`.toLowerCase();
+        const pos = ai * 1000 + si;
+        if (exists.get(a.name, title)) { if (!seen.has(key)) fixPos.run(pos, album || '', a.name, title); }
+        else if (!seen.has(key)) { insS.run(title, a.name, album || '', year || null, yt, pos); added++; }
+        seen.add(key);
+      });
+    });
+    setSetting('music_catalog_seen', [...seen]);
+  })();
+  if (added) console.log(`[musique] ${added} chanson(s) ajoutée(s) au catalogue`);
 }
 
 module.exports = { seed, importManuscript };

@@ -12,13 +12,37 @@ const out = s => ({
   youtubeId: s.youtube_id, explicit: !!s.explicit, about: { fr: s.about_fr, en: s.about_en, es: s.about_es },
 });
 
+const slugify = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const published = () => db.prepare('SELECT * FROM songs WHERE published = 1 ORDER BY position, id').all();
+// Les vinyles : un par artiste, dans l'ordre du catalogue (couleur choisie dans le catalogue, sinon bordeaux)
+function artists(rows) {
+  const meta = new Map(db.prepare('SELECT * FROM music_artists').all().map(a => [a.name.toLowerCase(), a]));
+  const by = new Map();
+  for (const s of rows) {
+    const k = s.artist.toLowerCase();
+    if (!by.has(k)) { const m = meta.get(k); by.set(k, { name: s.artist, slug: m?.slug || slugify(s.artist), color: m?.color || '#873F56', position: m ? m.position : 1e6 + by.size, count: 0, cover: '' }); }
+    const a = by.get(k); a.count++; if (!a.cover && s.youtube_id) a.cover = s.youtube_id;
+  }
+  return [...by.values()].sort((x, y) => x.position - y.position).map(({ position, ...a }) => a);
+}
+
 router.get('/', (req, res) => {
-  res.json({ songs: db.prepare('SELECT * FROM songs WHERE published = 1 ORDER BY position, id').all().map(out) });
+  const rows = published();
+  res.json({ artists: artists(rows), songs: rows.map(s => ({ ...out(s), artistSlug: slugify(s.artist) })) });
+});
+router.get('/artiste/:slug', (req, res) => {
+  const rows = published();
+  const a = artists(rows).find(x => x.slug === String(req.params.slug));
+  if (!a) fail(404, 'Artiste introuvable.');
+  res.json({ artist: a, songs: rows.filter(s => s.artist.toLowerCase() === a.name.toLowerCase()).map(out) });
 });
 router.get('/:id', (req, res) => {
   const s = db.prepare('SELECT * FROM songs WHERE id = ? AND published = 1').get(intId(req.params.id));
   if (!s) fail(404, 'Chanson introuvable.');
-  res.json({ song: out(s) });
+  const rows = published();
+  const a = artists(rows).find(x => x.name.toLowerCase() === s.artist.toLowerCase());
+  const queue = rows.filter(x => x.artist.toLowerCase() === s.artist.toLowerCase()).map(x => ({ id: x.id, title: x.title }));
+  res.json({ song: out(s), artist: a, queue });
 });
 
 // Accepte un lien YouTube (watch, youtu.be, shorts, embed, music.youtube.com) ou directement l'identifiant à 11 caractères.

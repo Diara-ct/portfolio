@@ -383,3 +383,38 @@ label.field { font-size: 14.5px; }
 .universes .uni.book { grid-column: 1 / -1; }
 /* Barre du bas à 6 boutons : texte un peu plus petit sur les très petits écrans */
 @media (max-width: 359px) { .bottomnav a { font-size: 9.5px; letter-spacing: 0; } .bottomnav a svg { width: 21px; height: 21px; } html.fx .bottomnav { left: 8px; right: 8px; padding: 0 4px; } }
+/* ---------- Vinyles (Musique) ---------- */
+.vy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 16px; }
+@media (min-width: 760px) { .vy-grid { grid-template-columns: repeat(4, 1fr); gap: 28px 22px; } }
+.vy-item { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none !important; }
+.vy-item b { margin-top: 10px; font-size: 15.5px; color: var(--charbon); }
+.vy-item > span:last-child { font-size: 12.5px; color: var(--gris); }
+.vy { position: relative; display: block; width: 86%; aspect-ratio: 1; }
+.vy-sleeve { position: absolute; inset: 0; z-index: 2; border-radius: 10px; overflow: hidden; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 55%, #000)); box-shadow: 0 14px 30px -10px rgba(41, 14, 26, .45), inset 0 0 0 1px rgba(255, 255, 255, .15); }
+.vy-sleeve img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; mix-blend-mode: luminosity; }
+.vy-sleeve::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(20, 6, 12, .72)); }
+.vy-name { position: absolute; left: 12px; right: 12px; bottom: 10px; z-index: 1; color: #fff; font: 500 21px/1.05 var(--serif); text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.vy-disc { position: absolute; top: 4%; bottom: 4%; left: 20%; aspect-ratio: 1; z-index: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--c) 0 17%, #111 17.5% 19%, transparent 19.5%), repeating-radial-gradient(circle, #1a1a1a 0 1.2px, #0b0b0b 1.4px 2.6px), #111;
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, .6); transition: left .5s var(--spring); display: grid; place-items: center; }
+.vy-disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, rgba(255, 255, 255, 0) 0 20%, rgba(255, 255, 255, .14) 25%, rgba(255, 255, 255, 0) 32% 70%, rgba(255, 255, 255, .1) 75%, rgba(255, 255, 255, 0) 82%); }
+.vy-disc::after { content: ''; position: absolute; width: 4%; height: 4%; border-radius: 50%; background: #F3EBE4; }
+.vy-label { position: absolute; width: 34%; text-align: center; color: #fff; font: 600 7.5px/1.1 var(--sans); letter-spacing: .04em; text-transform: uppercase; transform: translateY(-11px); opacity: .9; }
+.vy-item:hover .vy-disc, .vy-item:focus-visible .vy-disc { left: 34%; }
+.vy-item:hover .vy-disc { animation: vyspin 3s linear infinite; }
+@keyframes vyspin { to { transform: rotate(360deg); } }
+.vy-hero { display: flex; align-items: center; gap: 22px; margin-bottom: 22px; }
+.vy-hero .vy { width: 150px; flex: 0 0 auto; }
+.vy-hero .vy-disc { left: 30%; animation: vyspin 4s linear infinite; }
+.vy-hero h1 { font-size: 36px; }
+@media (max-width: 420px) { .vy-hero { flex-direction: column; align-items: flex-start; } .vy-hero .vy { width: 170px; } }
+@media (prefers-reduced-motion: reduce) { .vy-disc { animation: none !important; } }
+.mu-tracks { list-style: none; margin: 0; padding: 6px 0; }
+.mu-tracks li a { display: flex; align-items: center; gap: 12px; padding: 10px 16px; color: inherit; text-decoration: none !important; }
+.mu-tracks li + li a { border-top: 1px solid var(--ligne); }
+.mu-tracks li.on a { background: rgba(135, 63, 86, .08); }
+.mu-tracks li.on b { color: var(--bordeaux); }
+.mu-tracks .n { width: 22px; text-align: center; font-size: 13px; color: var(--gris); font-weight: 600; }
+.mu-play.sm { width: 34px; height: 34px; }
+.mu-play.sm svg { width: 14px; height: 14px; }
+.mu-sound { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 600; font-size: 14px; background: rgba(255, 255, 255, .95); color: var(--bordeaux); box-shadow: 0 8px 24px rgba(0, 0, 0, .3); cursor: pointer; }
