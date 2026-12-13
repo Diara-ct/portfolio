@@ -11,7 +11,7 @@ const PALETTE = ['#7B2D8E', '#1F6F5C', '#B03A2E', '#2D4F8E', '#C2185B', '#8E5B2D
 
 // Artistes demandés par la propriétaire (KWM introuvable : non ajouté). q = recherche, alt = autres noms de chaîne acceptés.
 const DEFAULT_ARTISTS = [
-  ['Rihanna'], ['Beyoncé'], ['Mac Miller'], ['Ariana Grande'], ['Tyla'], ['Mauvais Djo'], ['Triangle des Bermudes'],
+  ['Rihanna'], ['Beyoncé'], ['Mac Miller'], ['Ariana Grande'], ['Tyla'], ['Triangle des Bermudes'],
   ['Ninho'], ['Damso'], ['Booba'], ['Koba LaD'], ['Aya Nakamura'], ['Romeo Santos'], ['Tory Lanez'], ['SZA'], ['Future'],
   ['Drake'], ['Freeze Corleone', { alt: ['freeze corleone 667'] }], ['Dave', { q: 'Santan Dave', alt: ['santan dave', 'dave official'] }], ['Central Cee'], ['Maluma'], ['Tiakola'],
   ['Asake'], ['Rema'], ['Wizkid', { alt: ['starboy', 'wizkidayo'] }],
@@ -178,7 +178,22 @@ async function run(artists = DEFAULT_ARTISTS) {
 const status = () => (job.startedAt ? job : { running: false, ...(getSetting('music_autofill_report') || { log: [] }) });
 
 // Au démarrage : une seule fois, si la clé est présente
+function cleanupV4() {
+  // Mauvais Djo : les chaînes à ce nom ne sont pas celles de l'artiste (vidéos hors sujet) ; LEEFKA (2014) vient d'un autre groupe homonyme
+  if (getSetting('music_cleanup_v4')) return;
+  setSetting('music_cleanup_v4', true);
+  db.prepare("DELETE FROM songs WHERE lower(artist) = 'mauvais djo'").run();
+  db.prepare("DELETE FROM music_artists WHERE lower(name) = 'mauvais djo'").run();
+  db.prepare("DELETE FROM songs WHERE lower(artist) = 'triangle des bermudes' AND upper(title) = 'LEEFKA'").run();
+  // Liste complète pour vérification
+  for (const a of db.prepare('SELECT artist, COUNT(*) n FROM songs GROUP BY lower(artist) ORDER BY MIN(position)').all()) {
+    const t = db.prepare('SELECT title, year FROM songs WHERE lower(artist) = lower(?) ORDER BY position, id').all(a.artist);
+    console.log(`[musique vérif] ${a.artist} (${a.n}) : ${t.map(x => `${x.title}${x.year ? ` (${x.year})` : ''}`).join(' | ')}`);
+  }
+}
+
 function autoStart() {
+  cleanupV4();
   if (!process.env.YOUTUBE_API_KEY) return;
   if (!getSetting('music_autofill_v1')) {
     setSetting('music_autofill_v1', true); setSetting('music_autofill_v2', true);
@@ -192,7 +207,7 @@ function autoStart() {
     // Compléter les vinyles incomplets par la recherche des clips officiels (Booba n'avait que 2014, Freeze Corleone rien)
     setSetting('music_autofill_v3', true);
     db.prepare("DELETE FROM songs WHERE lower(artist) = 'booba'").run();
-    setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Booba', 'Damso', 'Freeze Corleone', 'Mauvais Djo', 'Triangle des Bermudes'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
+    setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Booba', 'Damso', 'Freeze Corleone', 'Triangle des Bermudes'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
   }
 }
 
