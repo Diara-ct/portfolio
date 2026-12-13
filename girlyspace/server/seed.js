@@ -128,6 +128,11 @@ function seed() {
         "Del álbum Planet Her, publicado en 2021, «Ain't Shit» es una de las canciones más directas de Doja Cat. Se dirige a un hombre que espera mucho de ella pero no aporta nada a la relación, y le deja claro, con humor y mucha seguridad, que no se conformará con menos de lo que merece.\n\nEl mensaje: conocer tu valor, atreverte a poner límites y mantener tu independencia. Una canción perfecta para recuperar la confianza en ti misma.");
       setSetting('seeded_music_v1', true);
     }
+    // Vidéo officielle Vevo (« Doja Cat - Ain't Shit (Official Live Performance) »), posée une seule fois, modifiable ensuite
+    if (!getSetting('seeded_music_video_v1')) {
+      db.prepare("UPDATE songs SET youtube_id = '13MvatpPQv4' WHERE title = 'Ain''t Shit' AND artist = 'Doja Cat' AND youtube_id = ''").run();
+      setSetting('seeded_music_video_v1', true);
+    }
   })();
   seedBook();
   seedLaunchCodes();
