@@ -118,6 +118,16 @@ function seed() {
       setSetting('gym_free_v1', true);
     }
 
+    // Musique : première chanson de démonstration (vidéo officielle à ajouter par la propriétaire dans l'administration).
+    // Les textes sont des présentations écrites par GirlySpace : ni paroles ni traduction de paroles.
+    if (!getSetting('seeded_music_v1')) {
+      db.prepare('INSERT INTO songs (title, artist, album, year, category, explicit, about_fr, about_en, about_es, position) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 0)').run(
+        "Ain't Shit", 'Doja Cat', 'Planet Her', 2021, 'Confiance en soi',
+        "Extrait de l'album Planet Her, sorti en 2021, « Ain't Shit » est l'un des titres les plus directs de Doja Cat. Elle s'adresse à un homme qui attend beaucoup d'elle mais n'apporte rien à la relation, et elle lui fait comprendre, avec humour et beaucoup d'aplomb, qu'elle ne se contentera pas de moins que ce qu'elle mérite.\n\nLe message : connaître sa valeur, oser poser ses limites et garder son indépendance. Une chanson parfaite pour reprendre confiance en soi.",
+        "Taken from the 2021 album Planet Her, “Ain't Shit” is one of Doja Cat's most outspoken tracks. She calls out a man who expects a lot from her but brings nothing to the relationship, and makes it clear, with humour and plenty of attitude, that she won't settle for less than she deserves.\n\nThe message: know your worth, dare to set boundaries and keep your independence. A perfect song for a confidence boost.",
+        "Del álbum Planet Her, publicado en 2021, «Ain't Shit» es una de las canciones más directas de Doja Cat. Se dirige a un hombre que espera mucho de ella pero no aporta nada a la relación, y le deja claro, con humor y mucha seguridad, que no se conformará con menos de lo que merece.\n\nEl mensaje: conocer tu valor, atreverte a poner límites y mantener tu independencia. Una canción perfecta para recuperar la confianza en ti misma.");
+      setSetting('seeded_music_v1', true);
+    }
   })();
   seedBook();
   seedLaunchCodes();

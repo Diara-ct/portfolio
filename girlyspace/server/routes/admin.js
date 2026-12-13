@@ -31,6 +31,41 @@ router.get('/overview', (req, res) => {
   });
 });
 
+// ---------- Musique ----------
+const music = require('./music');
+router.get('/songs', (req, res) => res.json({ songs: db.prepare('SELECT * FROM songs ORDER BY position, id').all().map(s => ({ ...music.out(s), published: !!s.published })) }));
+function songFields(b, e = {}) {
+  const has = k => b[k] !== undefined;
+  const year = has('year') ? (String(b.year).trim() ? Number(b.year) : null) : e.year ?? null;
+  if (year !== null && !(Number.isInteger(year) && year >= 1900 && year <= 2100)) fail(400, 'Année invalide.');
+  return {
+    title: has('title') ? str(b.title, { min: 1, max: 120, name: 'Le titre' }) : e.title,
+    artist: has('artist') ? str(b.artist, { min: 1, max: 120, name: 'L\'artiste' }) : e.artist,
+    album: has('album') ? str(b.album, { max: 120, optional: true, name: 'L\'album' }) || '' : (e.album ?? ''),
+    year,
+    category: has('category') ? str(b.category, { max: 60, optional: true, name: 'La catégorie' }) || '' : (e.category ?? ''),
+    youtube_id: has('youtube') ? music.youtubeId(b.youtube) : (e.youtube_id ?? ''),
+    explicit: has('explicit') ? bool(b.explicit) : (e.explicit ?? 0),
+    about_fr: has('aboutFr') ? str(b.aboutFr, { max: 4000, optional: true, name: 'La présentation' }) || '' : (e.about_fr ?? ''),
+    about_en: has('aboutEn') ? str(b.aboutEn, { max: 4000, optional: true, name: 'La présentation' }) || '' : (e.about_en ?? ''),
+    about_es: has('aboutEs') ? str(b.aboutEs, { max: 4000, optional: true, name: 'La présentation' }) || '' : (e.about_es ?? ''),
+    published: has('published') ? bool(b.published) : (e.published ?? 1),
+  };
+}
+router.post('/songs', (req, res) => {
+  const f = songFields(req.body || {});
+  const r = db.prepare('INSERT INTO songs (title, artist, album, year, category, youtube_id, explicit, about_fr, about_en, about_es, published, position) VALUES (@title, @artist, @album, @year, @category, @youtube_id, @explicit, @about_fr, @about_en, @about_es, @published, (SELECT COALESCE(MAX(position),0)+1 FROM songs))').run(f);
+  res.status(201).json({ id: Number(r.lastInsertRowid) });
+});
+router.patch('/songs/:id', (req, res) => {
+  const e = db.prepare('SELECT * FROM songs WHERE id = ?').get(intId(req.params.id));
+  if (!e) fail(404, 'Chanson introuvable.');
+  const f = songFields(req.body || {}, e);
+  db.prepare('UPDATE songs SET title=@title, artist=@artist, album=@album, year=@year, category=@category, youtube_id=@youtube_id, explicit=@explicit, about_fr=@about_fr, about_en=@about_en, about_es=@about_es, published=@published WHERE id=@id').run({ ...f, id: e.id });
+  res.json({ ok: true });
+});
+router.delete('/songs/:id', (req, res) => { db.prepare('DELETE FROM songs WHERE id = ?').run(intId(req.params.id)); res.json({ ok: true }); });
+
 // ---------- Membres : combien d'inscrites, nouvelles, actives, avec accès payant ----------
 router.get('/members', (req, res) => {
   const n = (sql, ...a) => db.prepare(sql).get(...a).n;

@@ -13,7 +13,7 @@ const NAV = [
 ];
 const SIDE = [
   ['#/', 'home', 'Accueil'], ['#/move', 'move', 'Move'], ['#/nourish', 'nourish', 'Nourish'], ['#/beauty', 'beauty', 'Beauty'],
-  ['#/connect', 'connect', 'Connect'], ['#/inspo', 'inspo', 'Inspo'], ['#/livre', 'book', 'Ce que le cœur traverse'],
+  ['#/connect', 'connect', 'Connect'], ['#/inspo', 'inspo', 'Inspo'], ['#/musique', 'music', 'Musique'], ['#/livre', 'book', 'Ce que le cœur traverse'],
 ];
 
 function currentPath() { return (location.hash.slice(1) || '/').split('?')[0]; }
@@ -155,6 +155,8 @@ route(/^\/beauty$/, vf('beauty', 'home'));
 route(/^\/beauty\/(spots|onglerie|coiffures)$/, vf('beauty', 'section'));
 route(/^\/inspo$/, vf('inspo', 'home'));
 route(/^\/inspo\/moodboard\/(\d+)$/, vf('inspo', 'board'));
+route(/^\/musique$/, vf('music', 'home'));
+route(/^\/musique\/(\d+)$/, vf('music', 'song'));
 route(/^\/connect$/, vf('connect', 'home'));
 route(/^\/connect\/(\d+)$/, vf('connect', 'chat'));
 route(/^\/messages$/, vf('messages', 'inbox'));

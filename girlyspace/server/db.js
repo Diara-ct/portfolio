@@ -399,6 +399,23 @@ if (!cols('moodboard_items').includes('beauty_id')) {
   db.pragma('foreign_keys = ON');
 }
 if (!cols('communities').includes('cover')) db.exec("ALTER TABLE communities ADD COLUMN cover TEXT NOT NULL DEFAULT ''");
+// Musique : chansons présentées avec le lecteur officiel YouTube intégré (aucun fichier audio ni parole stockés)
+db.exec(`CREATE TABLE IF NOT EXISTS songs (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  album TEXT NOT NULL DEFAULT '',
+  year INTEGER,
+  category TEXT NOT NULL DEFAULT '',
+  youtube_id TEXT NOT NULL DEFAULT '',
+  explicit INTEGER NOT NULL DEFAULT 0,
+  about_fr TEXT NOT NULL DEFAULT '',
+  about_en TEXT NOT NULL DEFAULT '',
+  about_es TEXT NOT NULL DEFAULT '',
+  published INTEGER NOT NULL DEFAULT 1,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+)`);
 if (!cols('users').includes('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 if (!cols('communities').includes('created_by')) db.exec('ALTER TABLE communities ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
 

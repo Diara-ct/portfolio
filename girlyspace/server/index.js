@@ -17,7 +17,8 @@ function createApp() {
   app.use(helmet({
     contentSecurityPolicy: {
       directives: {
-        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:', ...(mediaOrigin ? [mediaOrigin] : [])],
+        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'blob:', 'https://i.ytimg.com', ...(mediaOrigin ? [mediaOrigin] : [])],
+        frameSrc: ['https://www.youtube-nocookie.com', 'https://www.youtube.com'],
         mediaSrc: ["'self'", 'blob:'], fontSrc: ["'self'"], connectSrc: ["'self'", ...(mediaOrigin ? [mediaOrigin] : [])], frameAncestors: ["'none'"], objectSrc: ["'none'"],
         formAction: ["'self'", 'https://checkout.stripe.com', 'https://pay.wave.com'], upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
       },
@@ -51,6 +52,7 @@ function createApp() {
   app.use('/api/stories', require('./routes/stories').router);
   app.use('/api/dm', require('./routes/dm').router);
   app.use('/api/book', require('./routes/book').router);
+  app.use('/api/music', require('./routes/music').router);
   app.use('/api/shop', shop.router);
   app.use('/api/admin', require('./routes/admin').router);
   app.use('/api', require('./routes/content').router);

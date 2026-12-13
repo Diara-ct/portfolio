@@ -6,7 +6,7 @@ import { store, requireLogin, pageHead } from '../app.js';
 const TABS = [
   ['apercu', 'Aperçu'], ['membres', 'Membres'], ['offres', 'Offres et prix'], ['commandes', 'Commandes'], ['codes', 'Codes d\'accès'], ['comptes', 'Comptes'],
   ['signalements', 'Signalements'], ['livre', 'Livre'], ['recettes', 'Recettes'], ['exercices', 'Exercices'], ['seances', 'Séances'],
-  ['beauty', 'Beauty'], ['inspo', 'Inspo'], ['communautes', 'Communautés'], ['reglages', 'Réglages'],
+  ['beauty', 'Beauty'], ['inspo', 'Inspo'], ['communautes', 'Communautés'], ['musique', 'Musique'], ['reglages', 'Réglages'],
 ];
 const money = (amount, cur) => (cur === 'XOF' ? fmtMoney(amount, 'XOF') : fmtMoney(amount / 100, 'EUR'));
 const lines = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -341,6 +341,31 @@ const PANES = {
     el.querySelector('#new').onclick = () => formModal('Nouvelle communauté', form(), async f => { await post('/admin/communities', formData(f)); reload(); }, { wide: false });
     $$('[data-ed]', el).forEach(b => b.onclick = () => { const c = communities.find(x => String(x.id) === b.dataset.ed); formModal('Modifier', form(c), async f => { await patch(`/admin/communities/${c.id}`, formData(f)); reload(); }, { wide: false }); });
     $$('[data-rm]', el).forEach(b => b.onclick = async () => { if (await confirmDialog('Supprimer la communauté', 'Tous ses messages seront supprimés.', { danger: true, ok: 'Supprimer' })) busy(b, async () => { await del(`/admin/communities/${b.dataset.rm}`); reload(); }); });
+  },
+
+  async musique(el, reload) {
+    const { songs } = await get('/admin/songs');
+    const form = (x = {}) => html`<div class="grid g2"><label class="field">Titre<input class="input" name="title" required maxlength="120" value="${x.title || ''}"></label><label class="field">Artiste<input class="input" name="artist" required maxlength="120" value="${x.artist || ''}"></label></div>
+      <div class="grid g2"><label class="field">Album<input class="input" name="album" maxlength="120" value="${x.album || ''}"></label><label class="field">Année<input class="input" name="year" type="number" min="1900" max="2100" value="${x.year || ''}"></label></div>
+      <label class="field">Catégorie <span class="hint">ex. Confiance en soi, Pour ta séance, Chill</span><input class="input" name="category" maxlength="60" value="${x.category || ''}"></label>
+      <label class="field">Lien de la vidéo YouTube officielle<input class="input" name="youtube" placeholder="https://www.youtube.com/watch?v=…" value="${x.youtubeId ? `https://www.youtube.com/watch?v=${x.youtubeId}` : ''}"><span class="hint">Choisis une vidéo de la chaîne officielle de l'artiste ou de sa maison de disques (Vevo, label), pas un compte de fan.</span></label>
+      <label class="field">Présentation en français<textarea class="input" name="aboutFr" rows="5" maxlength="4000">${x.about?.fr || ''}</textarea></label>
+      <label class="field">Présentation en anglais<textarea class="input" name="aboutEn" rows="5" maxlength="4000">${x.about?.en || ''}</textarea></label>
+      <label class="field">Présentation en espagnol<textarea class="input" name="aboutEs" rows="5" maxlength="4000">${x.about?.es || ''}</textarea></label>
+      <p class="tiny muted" style="margin:0">Écris l'histoire et le message de la chanson avec tes mots. Ne recopie pas les paroles ni leur traduction : elles appartiennent aux artistes.</p>
+      <label class="check"><input type="checkbox" name="explicit" ${x.explicit ? 'checked' : ''}> Contenu explicite</label>
+      <label class="check"><input type="checkbox" name="published" ${x.published !== false ? 'checked' : ''}> Publiée</label>`;
+    const data = f => { const d = formData(f); d.explicit = f.explicit.checked; d.published = f.published.checked; return d; };
+    mount(el, html`<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="btn sm" id="new">${icon('plus')} Nouvelle chanson</button></div>
+      <div class="card">${songs.length ? songs.map(x => html`<div class="person" style="border-bottom:1px solid var(--ligne);gap:12px;flex-wrap:wrap">
+        <span style="width:56px;height:56px;flex:0 0 auto;border-radius:12px;overflow:hidden;background:linear-gradient(150deg,#A06275,#581F32);display:grid;place-items:center;color:#fff">${x.youtubeId ? html`<img src="https://i.ytimg.com/vi/${x.youtubeId}/hqdefault.jpg" alt="" style="width:100%;height:100%;object-fit:cover">` : icon('music', 'style="width:24px;height:24px"')}</span>
+        <span style="flex:1;min-width:0"><span class="n">${x.title}</span><br><span class="u">${x.artist}${x.category ? ` · ${x.category}` : ''}</span><br>
+          ${x.youtubeId ? html`<span class="tag ok">Vidéo ajoutée</span>` : html`<span class="tag warn">Lien YouTube à ajouter</span>`} ${x.published ? '' : html`<span class="tag neutral">Brouillon</span>`}</span>
+        <span class="row" style="gap:6px;flex:1 1 100%;justify-content:flex-end"><a class="btn ghost sm" href="#/musique/${x.id}">Voir</a><button class="btn soft sm" data-ed="${x.id}">Modifier</button><button class="iconbtn" data-rm="${x.id}" aria-label="Supprimer">${icon('trash')}</button></span></div>`)
+        : html`<div class="pad">${state('empty', { title: 'Aucune chanson' })}</div>`}</div>`);
+    el.querySelector('#new').onclick = () => formModal('Nouvelle chanson', form(), async f => { await post('/admin/songs', data(f)); reload(); });
+    $$('[data-ed]', el).forEach(b => b.onclick = () => { const x = songs.find(y => String(y.id) === b.dataset.ed); formModal('Modifier la chanson', form(x), async f => { await patch(`/admin/songs/${x.id}`, data(f)); reload(); }); });
+    $$('[data-rm]', el).forEach(b => b.onclick = async () => { if (await confirmDialog('Supprimer la chanson', 'Elle disparaîtra de la section Musique.', { danger: true, ok: 'Supprimer' })) busy(b, async () => { await del(`/admin/songs/${b.dataset.rm}`); reload(); }); });
   },
 
   async reglages(el) {
