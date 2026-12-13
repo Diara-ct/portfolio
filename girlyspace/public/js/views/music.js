@@ -11,7 +11,7 @@ const explicitTag = s => (s.explicit ? html`<span class="mu-e" title="Contenu ex
 // Pochette + disque qui dépasse (le disque tourne au survol / quand on lit)
 export const vinyl = (a, big = false) => html`<span class="vy ${big ? 'big' : ''}" style="--c:${a.color}">
   <span class="vy-disc"><span class="vy-label">${a.name}</span></span>
-  <span class="vy-sleeve">${a.cover ? html`<img src="${thumb(a.cover)}" alt="" loading="lazy">` : ''}<span class="vy-name">${a.name}</span></span></span>`;
+  <span class="vy-sleeve ${a.image ? 'photo' : ''}">${a.image ? html`<img src="${a.image}" alt="" loading="lazy">` : a.cover ? html`<img src="${thumb(a.cover)}" alt="" loading="lazy">` : ''}<span class="vy-name">${a.name}</span></span></span>`;
 
 export async function home(view) {
   const { artists } = await get('/music');

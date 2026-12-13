@@ -20,7 +20,7 @@ function artists(rows) {
   const by = new Map();
   for (const s of rows) {
     const k = s.artist.toLowerCase();
-    if (!by.has(k)) { const m = meta.get(k); by.set(k, { name: s.artist, slug: m?.slug || slugify(s.artist), color: m?.color || '#873F56', position: m ? m.position : 1e6 + by.size, count: 0, cover: '' }); }
+    if (!by.has(k)) { const m = meta.get(k); by.set(k, { name: s.artist, slug: m?.slug || slugify(s.artist), color: m?.color || '#873F56', image: m?.image || '', position: m ? m.position : 1e6 + by.size, count: 0, cover: '' }); }
     const a = by.get(k); a.count++; if (!a.cover && s.youtube_id) a.cover = s.youtube_id;
   }
   return [...by.values()].sort((x, y) => x.position - y.position).map(({ position, ...a }) => a);

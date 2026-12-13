@@ -189,6 +189,11 @@ function seedMusic() {
     setSetting('music_catalog_seen', [...seen]);
   })();
   if (added) console.log(`[musique] ${added} chanson(s) ajoutée(s) au catalogue`);
+  const dir = path.join(__dirname, '..', 'public', 'img', 'vinyles');
+  let files = [];
+  try { files = fs.readdirSync(dir).filter(f => f.endsWith('.jpg')); } catch { /* aucun dossier */ }
+  const setImg = db.prepare("UPDATE music_artists SET image = ? WHERE slug = ? AND image = ''");
+  for (const f of files) setImg.run(`/img/vinyles/${f}`, f.replace(/\.jpg$/, ''));
 }
 
 module.exports = { seed, importManuscript };

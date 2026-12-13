@@ -27,8 +27,10 @@ const DEFAULT_ARTISTS = [
   ['Ashs The Best', { q: 'Ashs The Best', alt: ['ash the best', 'ashs the best officiel'], country: 'SN' }],
   ['VJ', { q: 'VJ Sénégal', alt: ['vj officiel', 'vj senegal'], country: 'SN' }],
   ['Amadeus', { q: 'Amadeus Sénégal', alt: ['amadeus officiel', 'amadeus senegal'], country: 'SN' }],
-  ['L2B', { q: 'L2B Sénégal', alt: ['l2b officiel', 'l2b senegal'], country: 'SN' }],
+  ['L2B', { q: 'L2B Sénégal', alt: ['l2b officiel', 'l2b senegal'], country: 'SN', count: 40 }],
+  ['Giveon'], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
+for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
 const ALL_NAMES = () => DEFAULT_ARTISTS.flatMap(a => [a.name, ...(a.alt || [])]).map(norm);
 
 let job = { running: false, log: [], startedAt: null, finishedAt: null };
@@ -204,6 +206,8 @@ async function fillArtist(a) {
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
   const exists = db.prepare('SELECT 1 FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
   if (!exists) db.prepare('INSERT INTO music_artists (name, slug, color, position) VALUES (?, ?, ?, ?)').run(a.name, slugify(a.name), PALETTE[(maxPos + 1) % PALETTE.length], maxPos + 1);
+  // Pochette fournie par la propriétaire (public/img/vinyles/<slug>.jpg)
+  if (require('fs').existsSync(require('path').join(__dirname, '..', 'public', 'img', 'vinyles', `${slugify(a.name)}.jpg`))) db.prepare("UPDATE music_artists SET image = ? WHERE lower(name) = lower(?) AND image = ''").run(`/img/vinyles/${slugify(a.name)}.jpg`, a.name);
   const art = db.prepare('SELECT * FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
   const dupT = db.prepare('SELECT 1 FROM songs WHERE lower(artist) = lower(?) AND (lower(title) = lower(?) OR youtube_id = ?)');
   const ins = db.prepare('INSERT INTO songs (title, artist, year, youtube_id, position) VALUES (?, ?, ?, ?, ?)');
@@ -299,6 +303,13 @@ function autoStart() {
     setSetting('music_pending_v7', true);
     const i = DEFAULT_ARTISTS.findIndex(a => a.name === 'Quavo');
     setSetting('music_pending', { names: DEFAULT_ARTISTS.slice(i).map(a => a.name), after: nextReset() });
+  }
+  if (!getSetting('music_pending_v8')) {
+    // 40 chansons pour Tayc, Dadju, Aya Nakamura, Tiakola, L2B, Rihanna, Beyoncé ; Giveon ajouté (après la remise à zéro de la limite)
+    setSetting('music_pending_v8', true);
+    const p = getSetting('music_pending') || { names: [] };
+    const names = [...new Set([...(p.names || []), 'Giveon', 'Cardi B', 'Tayc', 'Dadju', 'Aya Nakamura', 'Tiakola', 'Rihanna', 'Beyoncé'])];
+    setSetting('music_pending', { names, after: p.after || nextReset() });
   }
   setTimeout(resumePending, 20e3);
   setInterval(resumePending, 3600e3).unref?.();

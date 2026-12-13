@@ -423,6 +423,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS music_artists (
   color TEXT NOT NULL DEFAULT '#873F56',
   position INTEGER NOT NULL DEFAULT 0
 )`);
+if (!cols('music_artists').includes('image')) db.exec("ALTER TABLE music_artists ADD COLUMN image TEXT NOT NULL DEFAULT ''");
 if (!cols('users').includes('last_seen_at')) db.exec('ALTER TABLE users ADD COLUMN last_seen_at TEXT');
 if (!cols('communities').includes('created_by')) db.exec('ALTER TABLE communities ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
 

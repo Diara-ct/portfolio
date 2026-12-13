@@ -78,6 +78,15 @@ router.post('/music/autofill', async (req, res) => {
   try { await autofill.run(artists); } catch (e) { fail(400, e.message); }
   res.json({ ok: true });
 });
+router.post('/music/artist/:slug/cover', uploader('image'), (req, res) => {
+  const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
+  if (!a) fail(404, 'Vinyle introuvable.');
+  const up = saveUpload(req.file, 'image', req.user.id, 'content');
+  db.prepare('UPDATE music_artists SET image = ? WHERE id = ?').run(`/api/media/${up}`, a.id);
+  const old = (/^\/api\/media\/(\d+)$/.exec(a.image || '') || [])[1];
+  if (old) deleteUpload(Number(old));
+  res.json({ image: `/api/media/${up}` });
+});
 router.delete('/music/artist/:slug', (req, res) => {
   const a = db.prepare('SELECT * FROM music_artists WHERE slug = ?').get(String(req.params.slug));
   const name = a?.name || null;

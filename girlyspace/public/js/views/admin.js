@@ -368,7 +368,7 @@ const PANES = {
       </div>
       <div class="card pad stack" style="margin-bottom:16px"><h3>Vinyles (${pub.artists.length})</h3>
         ${pub.artists.map(a => html`<div class="row between" style="gap:8px"><span class="small"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${a.color};vertical-align:-1px;margin-right:6px"></span><b>${a.name}</b> · ${a.count} chanson${a.count > 1 ? 's' : ''}</span>
-          <span class="row" style="gap:6px"><a class="btn ghost sm" href="#/musique/artiste/${a.slug}">Voir</a><button class="iconbtn" data-rmart="${a.slug}" data-n="${a.name}" aria-label="Supprimer le vinyle">${icon('trash')}</button></span></div>`)}
+          <span class="row" style="gap:6px">${a.image ? html`<img src="${a.image}" alt="" style="width:38px;height:38px;border-radius:8px;object-fit:cover">` : ''}<label class="btn soft sm" style="cursor:pointer">Pochette<input type="file" accept="image/jpeg,image/png,image/webp" data-cov="${a.slug}" hidden></label><a class="btn ghost sm" href="#/musique/artiste/${a.slug}">Voir</a><button class="iconbtn" data-rmart="${a.slug}" data-n="${a.name}" aria-label="Supprimer le vinyle">${icon('trash')}</button></span></div>`)}
       </div>
       <div class="row" style="justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap"><select class="input" id="fart" style="max-width:240px"><option value="">Toutes les chansons (${allSongs.length})</option>${[...new Set(allSongs.map(x => x.artist))].map(n => html`<option value="${n}" ${n === cur ? 'selected' : ''}>${n}</option>`)}</select>
         <button class="btn sm" id="new">${icon('plus')} Nouvelle chanson</button></div>
@@ -382,6 +382,7 @@ const PANES = {
     el.querySelector('#fart').onchange = e => { sessionStorage.setItem('gs-adm-artist', e.target.value); reload(); };
     el.querySelector('#refresh')?.addEventListener('click', e => { e.preventDefault(); reload(); });
     el.querySelector('#addart')?.addEventListener('submit', e => { e.preventDefault(); const f = e.target; busy(e.submitter, async () => { await post('/admin/music/autofill', { name: f.name.value.trim(), count: Number(f.count.value) }); toast('Remplissage lancé. Actualise dans une minute.', 'ok'); reload(); }); });
+    $$('[data-cov]', el).forEach(inp => inp.onchange = () => { const f = inp.files[0]; if (!f) return; const fd = new FormData(); fd.append('file', f); toast('Envoi de la pochette…'); upload(`/admin/music/artist/${inp.dataset.cov}/cover`, fd).then(() => { toast('Pochette mise à jour.', 'ok'); reload(); }).catch(er => toast(er.message, 'err')); });
     $$('[data-rmart]', el).forEach(b => b.onclick = async () => { if (await confirmDialog(`Supprimer le vinyle ${b.dataset.n}`, 'Toutes ses chansons seront retirées de la section Musique.', { danger: true, ok: 'Supprimer' })) busy(b, async () => { await del(`/admin/music/artist/${b.dataset.rmart}`); reload(); }); });
     if (auto.running) setTimeout(() => { if (el.isConnected && location.hash.startsWith('#/admin/musique')) reload(); }, 8000);
     $$('[data-ed]', el).forEach(b => b.onclick = () => { const x = songs.find(y => String(y.id) === b.dataset.ed); formModal('Modifier la chanson', form(x), async f => { await patch(`/admin/songs/${x.id}`, data(f)); reload(); }); });
