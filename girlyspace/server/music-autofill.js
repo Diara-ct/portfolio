@@ -87,7 +87,7 @@ async function findChannel0(a) {
   return best ? [{ id: best.id, title: best.snippet.title, hits: 0 }] : null;
 }
 
-const BAD = /\b(live|en direct|performance|behind the scenes|making of|making-of|teaser|trailer|interview|reaction|snippet|episode|vlog|documentary|documentaire|short film|concert|tour|bts|unboxing|karaok|instrumental|sped up|slowed|nightcore|8d|reverb|backstage|rehearsal|announcement|preview|extrait|coulisses|podcast|q&a|meet|award|tiny desk|acoustic|acapella|a cappella|dance video|choreography|lyric breakdown)\b|#shorts?/i;
+const BAD = /\b(live|en direct|performance|behind the scenes|making of|making-of|teaser|trailer|interview|reaction|snippet|episode|vlog|documentary|documentaire|short film|concert|tour|bts|unboxing|karaok|instrumental|sped up|slowed|nightcore|8d|reverb|backstage|rehearsal|announcement|preview|extrait|coulisses|podcast|q&a|meet|award|tiny desk|acoustic|acapella|a cappella|dance video|choreography|lyric breakdown|portrait|lanc[oô]me|publicit[eé]|annonce|announce)\b|#shorts?/i;
 const OFFICIAL = /(official|officiel|officielle|clip|music video|video oficial|vid[eé]o)/i;
 const AUDIO = /(audio|visuali[sz]er|lyric|paroles)/i;
 const dur = iso => { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || '') || []; return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); };
@@ -367,7 +367,16 @@ function cleanupV11() {
     console.log(`[musique vérif] ${a.name} : ${a.n} chansons · pochette ${a.image ? 'oui' : 'NON'} · bio ${a.bio ? 'oui' : 'NON'}`);
 }
 
+function cleanupV14() {
+  if (getSetting('music_cleanup_v14')) return;
+  setSetting('music_cleanup_v14', true);
+  const del = db.prepare('DELETE FROM songs WHERE lower(artist) = lower(?) AND title = ?');
+  del.run('Aya Nakamura', 'Aya Nakamura : Haut Niveau. Le portrait produit par Lancôme');
+  del.run('Aya Nakamura', 'J’crois que c’est l’heure 💎');
+}
+
 function autoStart() {
+  cleanupV14();
   cleanupV11();
   cleanupV4();
   cleanupV5();
