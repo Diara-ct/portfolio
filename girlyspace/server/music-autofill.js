@@ -174,7 +174,7 @@ async function uploads(channelId, max = 400) {
 }
 
 // Choix : chansons uniques, ni live ni extraits, puis moitié anciennes / moitié récentes, les plus écoutées de chaque période
-function pick(videos, artist, count, skip = new Set()) {
+function pick(videos, artist, count, skip = new Set(), recent = 0) {
   const cand = videos.filter(v => v.embeddable && v.secs >= 90 && v.secs <= 15 * 60 && !BAD.test(v.title));
   const best = new Map();
   for (const v of cand) {
@@ -187,11 +187,13 @@ function pick(videos, artist, count, skip = new Set()) {
     if (!prev || score > prev.score) best.set(k, { ...v, title, score });
   }
   const list = [...best.values()].sort((x, y) => x.date.localeCompare(y.date));
+  const res0 = recent ? list.slice(-recent).reverse() : [];
+  if (recent) { list.splice(-recent); count -= res0.length; }
   const mid = Math.floor(list.length / 2);
   const old = list.slice(0, mid).sort((x, y) => y.score - x.score), rec = list.slice(mid).sort((x, y) => y.score - x.score);
   const res = [];
   while (res.length < count && (old.length || rec.length)) { if (rec.length) res.push(rec.shift()); if (res.length < count && old.length) res.push(old.shift()); }
-  return res;
+  return [...res0, ...res];
 }
 
 async function fillArtist(a) {
@@ -202,12 +204,26 @@ async function fillArtist(a) {
   for (const c of chans) { try { const u = await uploads(c.id); if (u.length) { vids.push(...u); used.push(c.title); } } catch { /* chaîne sans vidéos publiques */ } }
   const ch = { title: used.join(' + ') || chans[0]?.title || '' };
   const skip = new Set(db.prepare('SELECT title, youtube_id FROM songs WHERE lower(artist) = lower(?)').all(a.name).flatMap(r => [key(r.title), r.youtube_id]));
-  let chosen = pick(vids, a.name, a.count - have, skip);
+  let chosen = pick(vids, a.name, a.count - have, skip, a.recent || 0);
   if (chosen.length < a.count - have) {
-    try { const more = a.topicOnly ? [] : await searchFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('recherche des clips officiels'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche complémentaire impossible (${e.message}).`); }
+    try { const more = a.topicOnly ? [] : await searchFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip, a.recent || 0); used.push('recherche des clips officiels'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche complémentaire impossible (${e.message}).`); }
   }
   if (chosen.length < a.count - have) {
-    try { const more = await topicFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('chaîne « - Topic » et featurings'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche Topic impossible (${e.message}).`); }
+    try { const more = await topicFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip, a.recent || 0); used.push('chaîne « - Topic » et featurings'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche Topic impossible (${e.message}).`); }
+  }
+  if (a.want?.length) {
+    const ids = new Set(chans.map(c => c.id));
+    const extra = [];
+    for (const w of a.want) {
+      if (skip.has(key(w)) || chosen.some(v => key(v.title) === key(w))) continue;
+      try {
+        const r = await yt('search', { part: 'snippet', type: 'video', q: `${a.q || a.name} ${w}`, maxResults: 15 });
+        const it = (r.items || []).find(x => (ids.has(x.snippet.channelId) || norm(x.snippet.channelTitle) === `${norm(a.name)} topic`) && norm(x.snippet.title).includes(norm(w)) && !BAD.test(x.snippet.title));
+        if (it) extra.push({ id: it.id.videoId, title: it.snippet.title, date: it.snippet.publishedAt });
+        else log(`${a.name} : « ${w} » introuvable sur sa chaîne officielle.`);
+      } catch (e) { log(`${a.name} : recherche de « ${w} » impossible (${e.message}).`); }
+    }
+    if (extra.length) { await details(extra); chosen = [...extra.filter(v => v.embeddable).map(v => ({ ...v, title: cleanTitle(v.title, a.name) })), ...chosen].slice(0, a.count - have); }
   }
   if (!chosen.length) { log(`${a.name} : aucune vidéo officielle utilisable sur « ${ch.title} ».`); return; }
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
@@ -356,6 +372,11 @@ function autoStart() {
     setSetting('music_pending_v10', true);
     const p = getSetting('music_pending') || { names: [] };
     setSetting('music_pending', { names: [...new Set([...(p.names || []), 'Mac Miller', 'Ninho'])], after: p.after || nextReset() });
+  }
+  if (!getSetting('music_aya_v12')) {
+    // Aya Nakamura : ses dernières sorties (dont La Pétasse et Tiki) étaient passées à la trappe faute de vues
+    setSetting('music_aya_v12', true);
+    setTimeout(() => run([{ ...DEFAULT_ARTISTS.find(a => a.name === 'Aya Nakamura'), count: 50, recent: 12, want: ['La Pétasse', 'Tiki'] }]).catch(e => console.log('[musique auto]', e.message)), 8000);
   }
   setTimeout(resumePending, 20e3);
   setInterval(resumePending, 3600e3).unref?.();
