@@ -95,7 +95,8 @@ function cleanTitle(raw, artist) {
     else if (i > 0) t = dash.slice(0, i).join(' - ');
   }
   t = t.replace(/[([][^)\]]*(official|officiel|clip|video|vid[eé]o|audio|visuali[sz]er|lyric|paroles|hd|4k|explicit|clean|prod\.?|directed|dir\.)[^)\]]*[)\]]/gi, '');
-  t = t.replace(/\s*\((visual mixtape|track\s*\d+|#\d+)\)/gi, '').replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\s*-\s*(official|officiel|vevo|clip)[^-]*$/i, '').replace(/\s*\((visual mixtape|track\s*\d+|#\d+)\)/gi, '').replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
+  t = t.replace(/\b(ft\.?|feat\.?)\s+([^()]+?)\s+\1\s+\2\b/gi, '$1 $2').replace(/\s+\)/g, ')').replace(/\(\s*\)/g, '');
   return t.replace(/^[-–\s]+|[-–\s]+$/g, '') || String(raw).trim();
 }
 const key = t => norm(t.replace(/\(.*?\)|\[.*?\]|\b(feat|ft|featuring|avec|with)\b.*$/gi, ''));
@@ -219,7 +220,15 @@ async function run(artists = DEFAULT_ARTISTS) {
   job = { running: true, log: [], startedAt: new Date().toISOString(), finishedAt: null };
   (async () => {
     for (const a of artists) {
-      try { await fillArtist(a); } catch (e) { log(`${a.name} : erreur — ${e.message}`); if (/quota/i.test(e.message)) { log('Quota YouTube du jour atteint : relance demain depuis l\'administration.'); break; } }
+      try { await fillArtist(a); } catch (e) {
+        log(`${a.name} : erreur — ${e.message}`);
+        if (/quota/i.test(e.message)) {
+          const rest = artists.slice(artists.indexOf(a));
+          setSetting('music_pending', { names: rest.map(x => x.name), after: nextReset() });
+          log(`Limite YouTube du jour atteinte : ${rest.length} artiste(s) reprendront automatiquement après sa remise à zéro.`);
+          break;
+        }
+      }
     }
     job.running = false; job.finishedAt = new Date().toISOString();
     setSetting('music_autofill_report', { log: job.log, finishedAt: job.finishedAt });
@@ -254,9 +263,45 @@ function cleanupV5() {
   up.run('Inmortal (Aventura)', 'Romeo Santos', 'Aventura - Inmortal');
 }
 
+function cleanupV7() {
+  if (getSetting('music_cleanup_v7')) return;
+  setSetting('music_cleanup_v7', true);
+  const del = db.prepare('DELETE FROM songs WHERE lower(artist) = lower(?) AND title = ?');
+  del.run('50 Cent', '50 Cent (avec Extended Version)');
+  del.run('KWN', 'back of the club - Vevo DSCVR');
+  del.run('Travis Scott', 'Travis Scott and Fortnite Present: Astronomical');
+  del.run('Ice Spice', 'Big Guy from (The SpongeBob Movie: Search for SquarePants)');
+  const up = db.prepare('UPDATE songs SET title = ? WHERE id = ?');
+  for (const r of db.prepare('SELECT id, title, artist FROM songs').all()) {
+    let t = r.title.replace(/\b(ft\.?|feat\.?)\s+([^()]+?)\s+\1\s+\2\b/gi, '$1 $2').replace(/\s+\)/g, ')').replace(/\s*-\s*(official video|officiel|official video!?|vevo dscvr)!?$/i, '');
+    if (/^bad bunny$/i.test(r.artist)) t = t.replace(/\s+-\s+(Un Verano Sin Ti|YHLQMDLG|X100PRE|OASIS|DeB[ÍI] TiRAR M[áa]S FOToS)$/i, '');
+    if (/^justin bieber$/i.test(r.artist)) t = t.replace(/^Intentions\)/, 'Intentions');
+    if (t !== r.title) up.run(t.trim(), r.id);
+  }
+}
+const nextReset = () => { const d = new Date(); d.setUTCHours(8, 10, 0, 0); if (d <= new Date()) d.setUTCDate(d.getUTCDate() + 1); return d.getTime(); };
+// Reprise des artistes en attente (limite YouTube du jour remise à zéro vers 9 h, heure de Paris)
+function resumePending() {
+  const p = getSetting('music_pending');
+  if (!p?.names?.length || job.running || Date.now() < (p.after || 0)) return;
+  setSetting('music_pending', null);
+  const list = p.names.map(n => DEFAULT_ARTISTS.find(a => a.name === n)).filter(Boolean);
+  log(`Reprise : ${list.length} artiste(s) en attente.`);
+  run(list).catch(e => console.log('[musique auto]', e.message));
+}
+
 function autoStart() {
   cleanupV4();
   cleanupV5();
+  cleanupV7();
+  // Artistes restés en attente lors du premier passage (limite du 13 décembre atteinte avant Quavo)
+  if (!getSetting('music_pending_v7')) {
+    setSetting('music_pending_v7', true);
+    const i = DEFAULT_ARTISTS.findIndex(a => a.name === 'Quavo');
+    setSetting('music_pending', { names: DEFAULT_ARTISTS.slice(i).map(a => a.name), after: nextReset() });
+  }
+  setTimeout(resumePending, 20e3);
+  setInterval(resumePending, 3600e3).unref?.();
   if (!process.env.YOUTUBE_API_KEY) return;
   if (!getSetting('music_autofill_v1')) {
     setSetting('music_autofill_v1', true); setSetting('music_autofill_v2', true);
