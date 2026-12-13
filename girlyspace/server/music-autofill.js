@@ -42,14 +42,19 @@ async function findChannel(a) {
     tally.get(c).hits++;
   }
   const good = [...tally.values()].filter(c => ok(c.title)).sort((x, y) => y.hits - x.hits);
-  if (good.length) return good[0];
+  // Compléter avec les chaînes au nom exact (ex. chaîne principale + ancienne chaîne VEVO)
+  try {
+    const c = await yt('search', { part: 'snippet', type: 'channel', q: a.q || a.name, maxResults: 10 });
+    for (const it of c.items || []) { const id = it.snippet.channelId, t = it.snippet.channelTitle || it.snippet.title; if (ok(t) && !good.some(g => g.id === id)) good.push({ id, title: t, hits: 0 }); }
+  } catch { /* la première liste suffit */ }
+  if (good.length) return good.slice(0, 3);
   // Repli : recherche de chaînes par nom exact
   const c = await yt('search', { part: 'snippet', type: 'channel', q: a.q || a.name, maxResults: 10 });
   const exact = (c.items || []).filter(it => ok(it.snippet.channelTitle || it.snippet.title));
   if (!exact.length) return null;
   const st = await yt('channels', { part: 'statistics,snippet', id: exact.map(it => it.snippet.channelId).join(',') });
   const best = (st.items || []).sort((x, y) => Number(y.statistics.subscriberCount || 0) - Number(x.statistics.subscriberCount || 0))[0];
-  return best ? { id: best.id, title: best.snippet.title, hits: 0 } : null;
+  return best ? [{ id: best.id, title: best.snippet.title, hits: 0 }] : null;
 }
 
 const BAD = /\b(live|en direct|performance|behind the scenes|making of|making-of|teaser|trailer|interview|reaction|snippet|episode|vlog|documentary|documentaire|short film|concert|tour|bts|unboxing|karaok|instrumental|sped up|slowed|nightcore|8d|reverb|backstage|rehearsal|announcement|preview|extrait|coulisses|podcast|q&a|meet|award|tiny desk|acoustic|acapella|a cappella|dance video|choreography|lyric breakdown)\b|#shorts?/i;
@@ -91,7 +96,7 @@ async function uploads(channelId, max = 400) {
 }
 
 // Choix : chansons uniques, ni live ni extraits, puis moitié anciennes / moitié récentes, les plus écoutées de chaque période
-function pick(videos, artist, count) {
+function pick(videos, artist, count, skip = new Set()) {
   const cand = videos.filter(v => v.embeddable && v.secs >= 90 && v.secs <= 15 * 60 && !BAD.test(v.title));
   const best = new Map();
   for (const v of cand) {
@@ -99,7 +104,7 @@ function pick(videos, artist, count) {
     if (!title || norm(title) === norm(artist)) continue;
     const score = v.views * (OFFICIAL.test(v.title) && !AUDIO.test(v.title) ? 1.5 : OFFICIAL.test(v.title) || AUDIO.test(v.title) ? 1 : 0.6);
     const k = key(title);
-    if (!k) continue;
+    if (!k || skip.has(k) || skip.has(v.id)) continue;
     const prev = best.get(k);
     if (!prev || score > prev.score) best.set(k, { ...v, title, score });
   }
@@ -114,10 +119,13 @@ function pick(videos, artist, count) {
 async function fillArtist(a) {
   const have = db.prepare('SELECT COUNT(*) n FROM songs WHERE lower(artist) = lower(?)').get(a.name).n;
   if (have >= a.count) { log(`${a.name} : déjà ${have} chansons, rien à faire.`); return; }
-  const ch = await findChannel(a);
-  if (!ch) { log(`${a.name} : chaîne officielle introuvable, vinyle non créé.`); return; }
-  const vids = await uploads(ch.id);
-  const chosen = pick(vids, a.name, a.count - have);
+  const chans = await findChannel(a);
+  if (!chans?.length) { log(`${a.name} : chaîne officielle introuvable, vinyle non créé.`); return; }
+  const vids = [], used = [];
+  for (const c of chans) { try { const u = await uploads(c.id); if (u.length) { vids.push(...u); used.push(c.title); } } catch { /* chaîne sans vidéos publiques */ } }
+  const ch = { title: used.join(' + ') || chans[0].title };
+  const skip = new Set(db.prepare('SELECT title, youtube_id FROM songs WHERE lower(artist) = lower(?)').all(a.name).flatMap(r => [key(r.title), r.youtube_id]));
+  const chosen = pick(vids, a.name, a.count - have, skip);
   if (!chosen.length) { log(`${a.name} : aucune vidéo officielle utilisable sur « ${ch.title} ».`); return; }
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
   const exists = db.prepare('SELECT 1 FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
@@ -128,6 +136,7 @@ async function fillArtist(a) {
   let n = 0;
   db.transaction(() => chosen.forEach((v, i) => { if (!dupT.get(a.name, v.title, v.id)) { ins.run(v.title, art.name, Number(v.date.slice(0, 4)) || null, v.id, art.position * 1000 + have + i); n++; } }))();
   const years = chosen.map(v => Number(v.date.slice(0, 4))).filter(Boolean);
+  console.log('[musique auto] titres', a.name, ':', chosen.map(v => `${v.title} (${v.date.slice(0, 4)})`).join(' | '));
   log(`${a.name} : ${n} chanson(s) ajoutée(s) depuis la chaîne « ${ch.title} » (${Math.min(...years)} → ${Math.max(...years)}).`);
 }
 
@@ -148,9 +157,15 @@ const status = () => (job.startedAt ? job : { running: false, ...(getSetting('mu
 
 // Au démarrage : une seule fois, si la clé est présente
 function autoStart() {
-  if (process.env.YOUTUBE_API_KEY && !getSetting('music_autofill_v1')) {
-    setSetting('music_autofill_v1', true);
+  if (!process.env.YOUTUBE_API_KEY) return;
+  if (!getSetting('music_autofill_v1')) {
+    setSetting('music_autofill_v1', true); setSetting('music_autofill_v2', true);
     setTimeout(() => run().catch(e => console.log('[musique auto]', e.message)), 3000);
+  } else if (!getSetting('music_autofill_v2')) {
+    // Correction : lire toutes les chaînes officielles (Damso, Booba, Freeze Corleone incomplets ; Tory Lanez sans anciennes chansons)
+    setSetting('music_autofill_v2', true);
+    db.prepare("DELETE FROM songs WHERE lower(artist) = 'tory lanez'").run();
+    setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Damso', 'Booba', 'Freeze Corleone', 'Tory Lanez'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
   }
 }
 
