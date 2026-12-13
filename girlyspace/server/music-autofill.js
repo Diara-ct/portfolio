@@ -406,6 +406,12 @@ function autoStart() {
     const p = getSetting('music_pending') || { names: [] };
     setSetting('music_pending', { names: [...new Set([...(p.names || []), 'Mac Miller', 'Ninho'])], after: p.after || nextReset() });
   }
+  if (!getSetting('music_romeo_v16')) {
+    // Romeo Santos : le titre demandé est « Recházame »
+    setSetting('music_romeo_v16', true); setSetting('music_romeo_v15', true);
+    const go = () => { if (job.running) return setTimeout(go, 15000); run([{ ...DEFAULT_ARTISTS.find(a => a.name === 'Romeo Santos'), extraOnly: true, want: ['Rechazame'] }]).catch(e => console.log('[musique auto]', e.message)); };
+    setTimeout(go, 20000);
+  }
   if (!getSetting('music_romeo_v15')) {
     // Romeo Santos : « Entiende » demandée par la propriétaire
     setSetting('music_romeo_v15', true);
