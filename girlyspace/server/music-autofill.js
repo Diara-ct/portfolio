@@ -28,7 +28,7 @@ const DEFAULT_ARTISTS = [
   ['VJ', { q: 'VJ Sénégal', alt: ['vj officiel', 'vj senegal'], country: 'SN' }],
   ['Amadeus', { q: 'Amadeus Sénégal', alt: ['amadeus officiel', 'amadeus senegal'], country: 'SN' }],
   ['L2B', { q: 'L2B Pelican', alt: ['l2b officiel', 'l2b group', 'l2b music'], hints: ['Pelican', 'Nés pour briller'], count: 40 }],
-  ['Giveon', { count: 40 }], ['Cardi B'], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
+  ['Giveon', { count: 40 }], ['Cardi B'], ['Prince Royce', { want: ['Rechazame'] }], ['Tayc', { count: 40 }], ['Dadju', { alt: ['dadju officiel'], count: 40 }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
 for (const n of ['Rihanna', 'Beyoncé', 'Aya Nakamura', 'Tiakola', 'Mac Miller', 'Ninho']) DEFAULT_ARTISTS.find(a => a.name === n).count = 40;
 const ALL_NAMES = () => DEFAULT_ARTISTS.flatMap(a => [a.name, ...(a.alt || [])]).map(norm);
@@ -405,6 +405,12 @@ function autoStart() {
     setSetting('music_pending_v10', true);
     const p = getSetting('music_pending') || { names: [] };
     setSetting('music_pending', { names: [...new Set([...(p.names || []), 'Mac Miller', 'Ninho'])], after: p.after || nextReset() });
+  }
+  if (!getSetting('music_royce_v17')) {
+    // Nouveau vinyle Prince Royce, avec « Recházame »
+    setSetting('music_royce_v17', true);
+    const go = () => { if (job.running) return setTimeout(go, 15000); run([DEFAULT_ARTISTS.find(a => a.name === 'Prince Royce')]).catch(e => console.log('[musique auto]', e.message)); };
+    setTimeout(go, 20000);
   }
   if (!getSetting('music_romeo_v16')) {
     // Romeo Santos : le titre demandé est « Recházame »
