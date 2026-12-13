@@ -42,7 +42,7 @@ router.get('/:id', (req, res) => {
   if (!s) fail(404, 'Chanson introuvable.');
   const rows = published();
   const a = artists(rows).find(x => x.name.toLowerCase() === s.artist.toLowerCase());
-  const queue = rows.filter(x => x.artist.toLowerCase() === s.artist.toLowerCase()).map(x => ({ id: x.id, title: x.title }));
+  const queue = rows.filter(x => x.artist.toLowerCase() === s.artist.toLowerCase()).map(x => ({ id: x.id, title: x.title, youtubeId: x.youtube_id }));
   res.json({ song: out(s), artist: a, queue });
 });
 

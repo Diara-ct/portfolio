@@ -46,8 +46,9 @@ export async function artist(view, [slug]) {
   }
 }
 
-// Pilotage du lecteur YouTube par messages (sans script externe) : lecture automatique,
-// repli « muet » si le téléphone bloque le son, puis bouton pour l'activer ; fin de vidéo => chanson suivante.
+// Pilotage du lecteur YouTube par messages (sans script externe). Le même lecteur reste ouvert et charge la chanson
+// suivante (loadVideoById) : une fois la première lancée, les suivantes s'enchaînent avec le son, sans recharger la page.
+// Repli « muet » si le téléphone bloque le son au tout premier lancement, avec un bouton pour l'activer.
 function control(frame, { onEnd, onMutedStart }) {
   const send = (func, args = []) => frame.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
   let st = -1, done = false;
@@ -57,61 +58,92 @@ function control(frame, { onEnd, onMutedStart }) {
     const s = d?.event === 'onStateChange' ? d.info : d?.info?.playerState;
     if (typeof s !== 'number') return;
     st = s;
+    if (s === 1 || s === 3) done = false;
     if (s === 0 && !done) { done = true; onEnd(); }
   };
   addEventListener('message', onMsg);
   const hello = () => frame.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
   frame.addEventListener('load', () => {
     hello(); setTimeout(hello, 400);
-    // Si rien ne joue après 2,5 s (son bloqué par le téléphone), on relance en muet et on propose le son
     setTimeout(() => { if (st !== 1 && st !== 3 && frame.isConnected) { send('mute'); send('playVideo'); onMutedStart(); } }, 2500);
-  });
+  }, { once: true });
   const stop = () => removeEventListener('message', onMsg);
   addEventListener('hashchange', stop, { once: true });
-  return { unmute: () => { send('unMute'); send('setVolume', [100]); send('playVideo'); } };
+  return {
+    unmute: () => { send('unMute'); send('setVolume', [100]); send('playVideo'); },
+    load: videoId => { done = false; send('loadVideoById', [{ videoId }]); setTimeout(() => send('playVideo'), 600); },
+  };
 }
 
 export async function song(view, [id]) {
-  const { song: s, artist: a, queue } = await get(`/music/${id}`);
-  const i = queue.findIndex(q => q.id === s.id);
-  const prev = queue[i - 1], next = queue[i + 1];
+  let { song: s, artist: a, queue } = await get(`/music/${id}`);
   let lang = ['fr', 'en', 'es'].includes(localStorage.getItem('gs-mu-lang')) ? localStorage.getItem('gs-mu-lang') : 'fr';
   const src = `https://www.youtube-nocookie.com/embed/${s.youtubeId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}&cc_lang_pref=${lang}&hl=${lang}`;
-  const hasAbout = Object.values(s.about).some(Boolean);
   mount(view, html`<div class="wrap narrow">
     <a class="row small" href="#/musique/artiste/${a?.slug || ''}" style="gap:4px;font-weight:500;margin-bottom:12px">${icon('back', 'style="width:16px;height:16px"')} ${s.artist}</a>
     <div class="mu-player">${s.youtubeId
       ? html`<iframe src="${src}" title="${s.title} — ${s.artist}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         <button class="mu-sound" hidden>🔊 Activer le son</button>`
       : html`<div class="mu-soon">${icon('music')}<b>Vidéo officielle bientôt disponible</b><span>Elle se lira ici, sans quitter GirlySpace.</span></div>`}</div>
-    <div class="row between" style="margin-top:16px;gap:12px;align-items:flex-start">
+    <div id="meta"></div>
+    <p class="tiny muted">Vidéo diffusée par le lecteur officiel YouTube. Les droits de la chanson appartiennent à ses artistes et éditeurs.</p>
+  </div>`);
+  scrollTo(0, 0);
+  const meta = view.querySelector('#meta');
+  const frame = view.querySelector('.mu-player iframe');
+  let ctl = null;
+
+  const render = () => {
+    const i = queue.findIndex(q => q.id === s.id);
+    const prev = queue[i - 1], next = queue[i + 1];
+    const hasAbout = Object.values(s.about).some(Boolean);
+    mount(meta, html`<div class="row between" style="margin-top:16px;gap:12px;align-items:flex-start">
       <div class="stack" style="gap:4px;min-width:0"><h1 style="font-size:30px">${s.title} ${explicitTag(s)}</h1><span class="muted">${s.artist}${s.album ? ` · ${s.album}` : ''}${s.year ? ` · ${s.year}` : ''}</span></div>
       <div class="row" style="gap:8px;flex:0 0 auto">${prev ? html`<a class="iconbtn" href="#/musique/${prev.id}" aria-label="Chanson précédente">${icon('back')}</a>` : ''}${next ? html`<a class="iconbtn" href="#/musique/${next.id}" aria-label="Chanson suivante" style="transform:scaleX(-1)">${icon('back')}</a>` : ''}</div></div>
-    ${next ? html`<p class="small muted" style="margin:10px 0 0">À suivre : <a href="#/musique/${next.id}">${next.title}</a></p>` : ''}
+    ${next ? html`<p class="small muted" style="margin:10px 0 0">À suivre : <a href="#/musique/${next.id}">${next.title}</a> · lecture automatique</p>` : ''}
     ${hasAbout ? html`<section class="card pad section stack">
       <div class="row between" style="gap:10px;flex-wrap:wrap"><h3 style="margin:0">L'histoire de la chanson</h3>
         <div class="seg" role="tablist" aria-label="Langue">${LANGS.map(([k, l]) => html`<button class="${k === lang ? 'on' : ''}" data-l="${k}" role="tab" aria-selected="${k === lang}">${l}</button>`)}</div></div>
       <div id="about" class="mu-about"></div></section>` : ''}
     <section class="section"><h3 style="margin-bottom:10px">Sur le vinyle ${s.artist}</h3>
-      <ol class="card mu-tracks">${queue.map((q, k) => html`<li class="${q.id === s.id ? 'on' : ''}"><a href="#/musique/${q.id}"><span class="n">${q.id === s.id ? '♪' : k + 1}</span><span class="mu-txt"><b>${q.title}</b></span></a></li>`)}</ol></section>
-    <p class="tiny muted">Vidéo diffusée par le lecteur officiel YouTube. Les droits de la chanson appartiennent à ses artistes et éditeurs.</p>
-  </div>`);
-  view.querySelector('.mu-tracks li.on')?.scrollIntoView?.({ block: 'nearest' });
-  scrollTo(0, 0);
-  const frame = view.querySelector('.mu-player iframe');
+      <ol class="card mu-tracks">${queue.map((q, k) => html`<li class="${q.id === s.id ? 'on' : ''}"><a href="#/musique/${q.id}"><span class="n">${q.id === s.id ? '♪' : k + 1}</span><span class="mu-txt"><b>${q.title}</b></span></a></li>`)}</ol></section>`);
+    if (hasAbout) {
+      const about = meta.querySelector('#about');
+      const show = () => { const t = s.about[lang] || s.about.fr || ''; mount(about, html`${t.split(/\n{2,}/).map(p => html`<p>${p}</p>`)}`); };
+      show();
+      $$('[data-l]', meta).forEach(b => b.onclick = () => {
+        lang = b.dataset.l; localStorage.setItem('gs-mu-lang', lang);
+        $$('[data-l]', meta).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
+        show();
+      });
+    }
+    if (frame) frame.title = `${s.title} — ${s.artist}`;
+  };
+
+  // Changer de chanson sans recharger le lecteur (même artiste) ; sinon, navigation normale
+  const play = async qid => {
+    const q = queue.find(x => x.id === qid);
+    if (!frame || !ctl || !q?.youtubeId) { location.hash = `#/musique/${qid}`; return; }
+    ctl.load(q.youtubeId);
+    history.replaceState(null, '', `#/musique/${qid}`);
+    s = { ...s, id: q.id, title: q.title, youtubeId: q.youtubeId, album: '', year: null, explicit: false, about: { fr: '', en: '', es: '' } };
+    render();
+    meta.querySelector('.mu-tracks li.on')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    try { const r = await get(`/music/${qid}`); if (r.song.id === s.id) { s = r.song; render(); } } catch { /* la vidéo joue déjà */ }
+  };
+  meta.addEventListener('click', e => {
+    const link = e.target.closest('a[href^="#/musique/"]');
+    const m = link && /^#\/musique\/(\d+)$/.exec(link.getAttribute('href'));
+    if (m && frame && ctl) { e.preventDefault(); play(Number(m[1])); }
+  });
+
+  render();
   if (frame) {
     const btn = view.querySelector('.mu-sound');
-    const ctl = control(frame, { onEnd: () => { if (next) location.hash = `#/musique/${next.id}`; }, onMutedStart: () => { btn.hidden = false; } });
-    btn.onclick = () => { ctl.unmute(); btn.hidden = true; };
-  }
-  if (hasAbout) {
-    const about = view.querySelector('#about');
-    const show = () => { const t = s.about[lang] || s.about.fr || ''; mount(about, html`${t.split(/\n{2,}/).map(p => html`<p>${p}</p>`)}`); };
-    show();
-    $$('[data-l]', view).forEach(b => b.onclick = () => {
-      lang = b.dataset.l; localStorage.setItem('gs-mu-lang', lang);
-      $$('[data-l]', view).forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); });
-      show();
+    ctl = control(frame, {
+      onEnd: () => { const i = queue.findIndex(q => q.id === s.id); const nxt = queue.slice(i + 1).find(q => q.youtubeId); if (nxt) play(nxt.id); },
+      onMutedStart: () => { btn.hidden = false; },
     });
+    btn.onclick = () => { ctl.unmute(); btn.hidden = true; };
   }
 }
