@@ -154,6 +154,19 @@ async function topicFill(a) {
   return details([...out.values()]);
 }
 
+async function albumTracks(a, album, chans) {
+  const ids = new Set(chans.map(c => c.id));
+  const r = await yt('search', { part: 'snippet', type: 'playlist', q: `${a.q || a.name} ${album} album`, maxResults: 15 });
+  const pls = (r.items || []).filter(p => norm(p.snippet.title).includes(norm(album)));
+  for (const p of pls) {
+    const items = await yt('playlistItems', { part: 'snippet', playlistId: p.id.playlistId, maxResults: 50 });
+    const vids = (items.items || []).filter(it => { const o = it.snippet.videoOwnerChannelTitle || ''; return / - topic$/i.test(o) || ids.has(it.snippet.videoOwnerChannelId); })
+      .map(it => ({ id: it.snippet.resourceId.videoId, title: it.snippet.title, date: it.snippet.publishedAt }));
+    if (vids.length >= 4) return details(vids);
+  }
+  return [];
+}
+
 async function uploads(channelId, max = 400) {
   const ch = await yt('channels', { part: 'contentDetails', id: channelId });
   const pl = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
@@ -198,7 +211,7 @@ function pick(videos, artist, count, skip = new Set(), recent = 0) {
 
 async function fillArtist(a) {
   const have = db.prepare('SELECT COUNT(*) n FROM songs WHERE lower(artist) = lower(?)').get(a.name).n;
-  if (have >= a.count) { log(`${a.name} : déjà ${have} chansons, rien à faire.`); return; }
+  if (have >= a.count && !a.extraOnly) { log(`${a.name} : déjà ${have} chansons, rien à faire.`); return; }
   const chans = (await findChannel(a)) || [];
   const vids = [], used = [];
   for (const c of chans) { try { const u = await uploads(c.id); if (u.length) { vids.push(...u); used.push(c.title); } } catch { /* chaîne sans vidéos publiques */ } }
@@ -210,6 +223,16 @@ async function fillArtist(a) {
   }
   if (chosen.length < a.count - have) {
     try { const more = await topicFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip, a.recent || 0); used.push('chaîne « - Topic » et featurings'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche Topic impossible (${e.message}).`); }
+  }
+  if (a.extraOnly) chosen = [];
+  const albumOf = new Map();
+  for (const al of a.albums || []) {
+    try {
+      const tr = (await albumTracks(a, al, chans)).filter(v => v.embeddable && !skip.has(v.id) && !skip.has(key(cleanTitle(v.title, a.name))));
+      tr.forEach(v => albumOf.set(v.id, al));
+      chosen = [...tr.map(v => ({ ...v, title: cleanTitle(v.title, a.name) })), ...chosen];
+      log(tr.length ? `${a.name} : album « ${al} » ajouté (${tr.length} titre(s)).` : `${a.name} : album « ${al} » introuvable en playlist officielle, ou déjà présent.`);
+    } catch (e) { log(`${a.name} : album « ${al} » impossible (${e.message}).`); }
   }
   if (a.want?.length) {
     const ids = new Set(chans.map(c => c.id));
@@ -223,7 +246,8 @@ async function fillArtist(a) {
         else log(`${a.name} : « ${w} » introuvable sur sa chaîne officielle.`);
       } catch (e) { log(`${a.name} : recherche de « ${w} » impossible (${e.message}).`); }
     }
-    if (extra.length) { await details(extra); chosen = [...extra.filter(v => v.embeddable).map(v => ({ ...v, title: cleanTitle(v.title, a.name) })), ...chosen].slice(0, a.count - have); }
+    if (extra.length) { await details(extra); chosen = [...extra.filter(v => v.embeddable).map(v => ({ ...v, title: cleanTitle(v.title, a.name) })), ...chosen]; }
+    if (!a.extraOnly) chosen = chosen.slice(0, a.count - have);
   }
   if (!chosen.length) { log(`${a.name} : aucune vidéo officielle utilisable sur « ${ch.title} ».`); return; }
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
@@ -234,9 +258,9 @@ async function fillArtist(a) {
   if (require('fs').existsSync(require('path').join(__dirname, '..', 'public', 'img', 'vinyles', `${slugify(a.name)}.jpg`))) db.prepare("UPDATE music_artists SET image = ? WHERE lower(name) = lower(?) AND image = ''").run(`/img/vinyles/${slugify(a.name)}.jpg`, a.name);
   const art = db.prepare('SELECT * FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
   const dupT = db.prepare('SELECT 1 FROM songs WHERE lower(artist) = lower(?) AND (lower(title) = lower(?) OR youtube_id = ?)');
-  const ins = db.prepare('INSERT INTO songs (title, artist, year, youtube_id, position) VALUES (?, ?, ?, ?, ?)');
+  const ins = db.prepare('INSERT INTO songs (title, artist, year, youtube_id, position, album) VALUES (?, ?, ?, ?, ?, ?)');
   let n = 0;
-  db.transaction(() => chosen.forEach((v, i) => { if (!dupT.get(a.name, v.title, v.id)) { ins.run(v.title, art.name, Number(v.date.slice(0, 4)) || null, v.id, art.position * 1000 + have + i); n++; } }))();
+  db.transaction(() => chosen.forEach((v, i) => { if (!dupT.get(a.name, v.title, v.id)) { ins.run(v.title, art.name, Number(v.date.slice(0, 4)) || null, v.id, art.position * 1000 + have + i, albumOf.get(v.id) || ''); n++; } }))();
   const years = chosen.map(v => Number(v.date.slice(0, 4))).filter(Boolean);
   console.log('[musique auto] titres', a.name, ':', chosen.map(v => `${v.title} (${v.date.slice(0, 4)})`).join(' | '));
   log(`${a.name} : ${n} chanson(s) ajoutée(s) depuis la chaîne « ${ch.title} » (${Math.min(...years)} → ${Math.max(...years)}).`);
@@ -372,6 +396,12 @@ function autoStart() {
     setSetting('music_pending_v10', true);
     const p = getSetting('music_pending') || { names: [] };
     setSetting('music_pending', { names: [...new Set([...(p.names || []), 'Mac Miller', 'Ninho'])], after: p.after || nextReset() });
+  }
+  if (!getSetting('music_tayc_v13')) {
+    // Tayc : album complet « Héritage » (avec Dadju) et « Toxic Boy »
+    setSetting('music_tayc_v13', true);
+    const go = () => { if (job.running) return setTimeout(go, 15000); run([{ ...DEFAULT_ARTISTS.find(a => a.name === 'Tayc'), extraOnly: true, albums: ['Héritage'], want: ['Toxic Boy'] }]).catch(e => console.log('[musique auto]', e.message)); };
+    setTimeout(go, 30000);
   }
   if (!getSetting('music_aya_v12')) {
     // Aya Nakamura : ses dernières sorties (dont La Pétasse et Tiki) étaient passées à la trappe faute de vues
