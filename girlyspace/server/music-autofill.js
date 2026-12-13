@@ -76,6 +76,26 @@ function cleanTitle(raw, artist) {
 }
 const key = t => norm(t.replace(/\(.*?\)|\[.*?\]|\b(feat|ft|featuring|avec|with)\b.*$/gi, ''));
 
+async function details(list) {
+  for (let i = 0; i < list.length; i += 50) {
+    const r = await yt('videos', { part: 'contentDetails,statistics,status', id: list.slice(i, i + 50).map(v => v.id).join(',') });
+    const m = new Map((r.items || []).map(v => [v.id, v]));
+    for (const v of list.slice(i, i + 50)) { const x = m.get(v.id); v.secs = dur(x?.contentDetails?.duration); v.views = Number(x?.statistics?.viewCount || 0); v.embeddable = x?.status?.embeddable !== false && x?.status?.privacyStatus === 'public'; }
+  }
+  return list;
+}
+// Secours : recherche des clips officiels, en ne gardant que les vidéos publiées par une chaîne au nom de l'artiste
+async function searchFill(a) {
+  const names = [a.name, ...(a.alt || [])].map(norm);
+  const mine = t => { const n = norm(t).replace(/ topic$/, '').replace(/ /g, ''); return names.some(x => { x = x.replace(/ /g, ''); return n === x || n === `${x}vevo` || n === `${x}officiel` || n === `${x}official`; }); };
+  const out = new Map();
+  for (const q of [`${a.q || a.name} clip officiel`, `${a.q || a.name} official video`]) {
+    const r = await yt('search', { part: 'snippet', type: 'video', q, maxResults: 50 });
+    for (const it of r.items || []) if (mine(it.snippet.channelTitle) && !out.has(it.id.videoId)) out.set(it.id.videoId, { id: it.id.videoId, title: it.snippet.title, date: it.snippet.publishedAt });
+  }
+  return details([...out.values()]);
+}
+
 async function uploads(channelId, max = 400) {
   const ch = await yt('channels', { part: 'contentDetails', id: channelId });
   const pl = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
@@ -119,13 +139,15 @@ function pick(videos, artist, count, skip = new Set()) {
 async function fillArtist(a) {
   const have = db.prepare('SELECT COUNT(*) n FROM songs WHERE lower(artist) = lower(?)').get(a.name).n;
   if (have >= a.count) { log(`${a.name} : déjà ${have} chansons, rien à faire.`); return; }
-  const chans = await findChannel(a);
-  if (!chans?.length) { log(`${a.name} : chaîne officielle introuvable, vinyle non créé.`); return; }
+  const chans = (await findChannel(a)) || [];
   const vids = [], used = [];
   for (const c of chans) { try { const u = await uploads(c.id); if (u.length) { vids.push(...u); used.push(c.title); } } catch { /* chaîne sans vidéos publiques */ } }
-  const ch = { title: used.join(' + ') || chans[0].title };
+  const ch = { title: used.join(' + ') || chans[0]?.title || '' };
   const skip = new Set(db.prepare('SELECT title, youtube_id FROM songs WHERE lower(artist) = lower(?)').all(a.name).flatMap(r => [key(r.title), r.youtube_id]));
-  const chosen = pick(vids, a.name, a.count - have, skip);
+  let chosen = pick(vids, a.name, a.count - have, skip);
+  if (chosen.length < a.count - have) {
+    try { const more = await searchFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('recherche des clips officiels'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche complémentaire impossible (${e.message}).`); }
+  }
   if (!chosen.length) { log(`${a.name} : aucune vidéo officielle utilisable sur « ${ch.title} ».`); return; }
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
   const exists = db.prepare('SELECT 1 FROM music_artists WHERE lower(name) = lower(?)').get(a.name);
@@ -166,6 +188,11 @@ function autoStart() {
     setSetting('music_autofill_v2', true);
     db.prepare("DELETE FROM songs WHERE lower(artist) = 'tory lanez'").run();
     setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Damso', 'Booba', 'Freeze Corleone', 'Tory Lanez'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
+  } else if (!getSetting('music_autofill_v3')) {
+    // Compléter les vinyles incomplets par la recherche des clips officiels (Booba n'avait que 2014, Freeze Corleone rien)
+    setSetting('music_autofill_v3', true);
+    db.prepare("DELETE FROM songs WHERE lower(artist) = 'booba'").run();
+    setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Booba', 'Damso', 'Freeze Corleone', 'Mauvais Djo', 'Triangle des Bermudes'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
   }
 }
 
