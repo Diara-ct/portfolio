@@ -9,13 +9,27 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 const slugify = n => norm(n).replace(/ /g, '-');
 const PALETTE = ['#7B2D8E', '#1F6F5C', '#B03A2E', '#2D4F8E', '#C2185B', '#8E5B2D', '#3E7D2D', '#5B2D8E', '#0F6E8C', '#A0522D', '#6D214F', '#2E5E4E', '#8E2D5B', '#4A4A8E', '#B8862B', '#2D8E7B'];
 
-// Artistes demandés par la propriétaire (KWM introuvable : non ajouté). q = recherche, alt = autres noms de chaîne acceptés.
+// Artistes demandés par la propriétaire. q = recherche, alt = autres noms de chaîne acceptés.
 const DEFAULT_ARTISTS = [
   ['Rihanna'], ['Beyoncé'], ['Mac Miller'], ['Ariana Grande'], ['Tyla'], ['Triangle des Bermudes'],
   ['Ninho'], ['Damso'], ['Booba'], ['Koba LaD'], ['Aya Nakamura'], ['Romeo Santos'], ['Tory Lanez'], ['SZA'], ['Future'],
   ['Drake'], ['Freeze Corleone', { alt: ['freeze corleone 667'] }], ['Dave', { q: 'Santan Dave', alt: ['santan dave', 'dave official'] }], ['Central Cee'], ['Maluma'], ['Tiakola'],
   ['Asake'], ['Rema'], ['Wizkid', { alt: ['starboy', 'wizkidayo'] }],
+  // Ajouts (décembre 2026)
+  ['Mauvais Djo', { topicOnly: true, hints: ['Maladie', '12', '4', 'Pilé'] }],
+  ['KWN'], ['Nicki Minaj'], ['Justin Bieber'], ['50 Cent', { alt: ['50cent', '50 cent music'] }], ['Eminem'], ['Kehlani'], ['Lil Wayne'], ['Travis Scott'],
+  ['Bad Bunny'], ['Latto'], ['Ice Spice'], ['Megan Thee Stallion'], ['Quavo'],
+  ['Youssou Ndour', { q: "Youssou N'Dour", alt: ["youssou n dour", 'youssou ndour officiel'], country: 'SN' }],
+  ['Wally Seck', { q: 'Wally B. Seck', alt: ['wally b seck', 'wally ballago seck', 'wally seck officiel'], country: 'SN' }],
+  ['Viviane Chidid', { alt: ['viviane', 'viviane chidid officiel'], country: 'SN' }],
+  ['Mia Guissé', { alt: ['mia guisse officiel'], country: 'SN' }],
+  ['Dip Doundou Guiss', { alt: ['dip', 'dip doundou guiss officiel'], country: 'SN' }],
+  ['Ashs The Best', { q: 'Ashs The Best', alt: ['ash the best', 'ashs the best officiel'], country: 'SN' }],
+  ['VJ', { q: 'VJ Sénégal', alt: ['vj officiel', 'vj senegal'], country: 'SN' }],
+  ['Amadeus', { q: 'Amadeus Sénégal', alt: ['amadeus officiel', 'amadeus senegal'], country: 'SN' }],
+  ['L2B', { q: 'L2B Sénégal', alt: ['l2b officiel', 'l2b senegal'], country: 'SN' }],
 ].map(([name, o = {}]) => ({ name, count: 20, ...o }));
+const ALL_NAMES = () => DEFAULT_ARTISTS.flatMap(a => [a.name, ...(a.alt || [])]).map(norm);
 
 let job = { running: false, log: [], startedAt: null, finishedAt: null };
 const log = m => { job.log.push(m); console.log('[musique auto]', m); };
@@ -32,6 +46,14 @@ async function yt(path, params) {
 
 // La chaîne officielle : celle qui publie les clips officiels de l'artiste et dont le nom correspond (ou « …VEVO »)
 async function findChannel(a) {
+  if (a.topicOnly) return [];
+  const list = await findChannel0(a);
+  if (!list?.length || !a.country) return list;
+  const st = await yt('channels', { part: 'snippet', id: list.map(c => c.id).join(',') });
+  const okId = new Set((st.items || []).filter(c => c.snippet.country === a.country || /s[ée]n[ée]gal|dakar|wolof|mbalax/i.test(`${c.snippet.title} ${c.snippet.description}`)).map(c => c.id));
+  return list.filter(c => okId.has(c.id));
+}
+async function findChannel0(a) {
   const names = [a.name, ...(a.alt || [])].map(norm);
   const ok = t => { const n = norm(t); return names.some(x => n === x || n === `${x} vevo` || n === `${x}vevo`.replace(/ /g, '') || n.replace(/ /g, '') === `${x}vevo`.replace(/ /g, '') || n === `${x} officiel` || n === `${x} official` || n === `${x} music`); };
   const s = await yt('search', { part: 'snippet', type: 'video', q: `${a.q || a.name} official music video`, maxResults: 50 });
@@ -68,7 +90,9 @@ function cleanTitle(raw, artist) {
   const dash = t.split(/\s[-–—|]\s/);
   if (dash.length > 1) {
     const i = dash.findIndex(p => norm(p).includes(a) || a.split(' ').some(w => w.length > 3 && norm(p).includes(w)));
-    if (i === 0) t = dash.slice(1).join(' - '); else if (i > 0) t = dash.slice(0, i).join(' - ');
+    if (i === 0) t = dash.slice(1).join(' - ');
+    else if (i > 0 && /\b(feat|ft|featuring|avec|with|x)\b/i.test(dash[i])) t = `${dash[i].replace(/[([]?\s*\b(feat|ft|featuring|avec|with)\b\.?[^)\]]*[)\]]?/gi, '').trim()} (avec ${dash[0].trim()})`;
+    else if (i > 0) t = dash.slice(0, i).join(' - ');
   }
   t = t.replace(/[([][^)\]]*(official|officiel|clip|video|vid[eé]o|audio|visuali[sz]er|lyric|paroles|hd|4k|explicit|clean|prod\.?|directed|dir\.)[^)\]]*[)\]]/gi, '');
   t = t.replace(/\s*\((visual mixtape|track\s*\d+|#\d+)\)/gi, '').replace(/\s*[|/].*$/, '').replace(/["“”«»]/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -92,6 +116,30 @@ async function searchFill(a) {
   for (const q of [`${a.q || a.name} clip officiel`, `${a.q || a.name} official video`]) {
     const r = await yt('search', { part: 'snippet', type: 'video', q, maxResults: 50 });
     for (const it of r.items || []) if (mine(it.snippet.channelTitle) && !out.has(it.id.videoId)) out.set(it.id.videoId, { id: it.id.videoId, title: it.snippet.title, date: it.snippet.publishedAt });
+  }
+  return details([...out.values()]);
+}
+
+async function topicFill(a) {
+  const names = [a.name, ...(a.alt || [])].map(norm);
+  const isTopic = t => / topic$/.test(norm(t));
+  const official = new Set(ALL_NAMES());
+  const isOfficialArtist = t => { const n = norm(t).replace(/ topic$/, '').replace(/ ?vevo$/, '').replace(/ officiel$/, ''); return official.has(n); };
+  const mentions = t => names.some(x => norm(t).includes(x));
+  const topics = new Set(), out = new Map();
+  const qs = [...(a.hints || []).map(h => `${a.q || a.name} ${h}`), `${a.q || a.name}`, `${a.q || a.name} feat`];
+  for (const q of qs) {
+    const r = await yt('search', { part: 'snippet', type: 'video', q, maxResults: 50 });
+    for (const it of r.items || []) {
+      const ct = it.snippet.channelTitle, t = it.snippet.title;
+      if (isTopic(ct) && names.includes(norm(ct).replace(/ topic$/, ''))) topics.add(it.snippet.channelId);
+      // Featuring : la vidéo cite l'artiste et vient d'une chaîne « - Topic » ou de la chaîne officielle d'un artiste connu
+      if (mentions(t) && (isTopic(ct) || isOfficialArtist(ct)) && !BAD.test(t)) out.set(it.id.videoId, { id: it.id.videoId, title: t, date: it.snippet.publishedAt });
+    }
+  }
+  for (const id of topics) {
+    const r = await yt('search', { part: 'snippet', type: 'video', channelId: id, maxResults: 50, order: 'viewCount' });
+    for (const it of r.items || []) out.set(it.id.videoId, { id: it.id.videoId, title: it.snippet.title, date: it.snippet.publishedAt });
   }
   return details([...out.values()]);
 }
@@ -146,7 +194,10 @@ async function fillArtist(a) {
   const skip = new Set(db.prepare('SELECT title, youtube_id FROM songs WHERE lower(artist) = lower(?)').all(a.name).flatMap(r => [key(r.title), r.youtube_id]));
   let chosen = pick(vids, a.name, a.count - have, skip);
   if (chosen.length < a.count - have) {
-    try { const more = await searchFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('recherche des clips officiels'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche complémentaire impossible (${e.message}).`); }
+    try { const more = a.topicOnly ? [] : await searchFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('recherche des clips officiels'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche complémentaire impossible (${e.message}).`); }
+  }
+  if (chosen.length < a.count - have) {
+    try { const more = await topicFill(a); const seen = new Set(vids.map(v => v.id)); vids.push(...more.filter(v => !seen.has(v.id))); chosen = pick(vids, a.name, a.count - have, skip); used.push('chaîne « - Topic » et featurings'); ch.title = used.join(' + '); } catch (e) { log(`${a.name} : recherche Topic impossible (${e.message}).`); }
   }
   if (!chosen.length) { log(`${a.name} : aucune vidéo officielle utilisable sur « ${ch.title} ».`); return; }
   const maxPos = db.prepare('SELECT COALESCE(MAX(position), 0) p FROM music_artists').get().p;
@@ -215,6 +266,12 @@ function autoStart() {
     setSetting('music_autofill_v2', true);
     db.prepare("DELETE FROM songs WHERE lower(artist) = 'tory lanez'").run();
     setTimeout(() => run(DEFAULT_ARTISTS.filter(a => ['Damso', 'Booba', 'Freeze Corleone', 'Tory Lanez'].includes(a.name))).catch(e => console.log('[musique auto]', e.message)), 3000);
+  } else if (!getSetting('music_autofill_v6')) {
+    setSetting('music_autofill_v3', true); setSetting('music_autofill_v6', true);
+    const tdb = DEFAULT_ARTISTS.find(a => a.name === 'Triangle des Bermudes');
+    const todo = [{ ...DEFAULT_ARTISTS.find(a => a.name === 'Mauvais Djo') }, { ...tdb, count: 30, hints: ['feat', 'Charger', 'Balek'] },
+      ...DEFAULT_ARTISTS.slice(DEFAULT_ARTISTS.findIndex(a => a.name === 'KWN'))];
+    setTimeout(() => run(todo).catch(e => console.log('[musique auto]', e.message)), 3000);
   } else if (!getSetting('music_autofill_v3')) {
     // Compléter les vinyles incomplets par la recherche des clips officiels (Booba n'avait que 2014, Freeze Corleone rien)
     setSetting('music_autofill_v3', true);
