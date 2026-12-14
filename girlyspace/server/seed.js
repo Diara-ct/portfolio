@@ -109,7 +109,9 @@ function seed() {
     if (!getSetting('free_nourish_move_v1')) {
       setSetting('paywall', { ...getSetting('paywall', {}), nourish: false, move_home: false });
       for (const id of ['nourish', 'move-maison']) {
-        if (db.prepare('SELECT 1 FROM orders WHERE product_id = ?').get(id)) db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(id);
+        // Supprimée si rien n'y fait référence ; sinon (commandes, codes d'accès) simplement désactivée
+        const used = db.prepare('SELECT 1 FROM orders WHERE product_id = ?').get(id) || db.prepare('SELECT 1 FROM access_codes WHERE product_id = ?').get(id);
+        if (used) db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(id);
         else db.prepare('DELETE FROM products WHERE id = ?').run(id);
       }
       setSetting('free_nourish_move_v1', true);

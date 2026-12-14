@@ -99,7 +99,7 @@ test('NOURISH et MOVE gratuits, contenu payant protégé côté serveur', async 
   assert.equal((await c.get('/move/exercises/chaise-murale')).status, 200);
   assert.ok(!(await c.get('/move/exercises')).body.exercises.some(e => e.locked));
   const { db } = require('../server/db');
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id IN ('nourish', 'move-maison', 'move-salle')").get().n, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id IN ('nourish', 'move-maison', 'move-salle') AND active = 1").get().n, 0);
   const acc = (await c.get('/shop')).body.access;
   for (const k of ['nourish', 'move_home', 'move_gym']) assert.equal(acc[k].paid, false, k);
   assert.equal(acc.book.paid, true);
