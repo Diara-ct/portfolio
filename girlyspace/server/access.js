@@ -11,8 +11,8 @@ const AREAS = {
   move_gym: 'MOVE — séances en salle',
 };
 
-// Choix de la propriétaire : les séances en salle sont gratuites, les séances à la maison sont payantes.
-const DEFAULT_PAYWALL = { book: true, nourish: true, move_home: true, move_gym: false };
+// Choix de la propriétaire : NOURISH et MOVE (maison et salle) sont gratuits ; le livre reste payant.
+const DEFAULT_PAYWALL = { book: true, nourish: false, move_home: false, move_gym: false };
 const isPaid = key => ({ ...DEFAULT_PAYWALL, ...getSetting('paywall', {}) })[key] !== false;
 
 /** Renvoie { ok: true } ou { ok: false, status, code, message } */

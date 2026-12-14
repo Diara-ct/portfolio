@@ -46,7 +46,7 @@ export async function home(view) {
   if (store.me) program = (await get('/move/programs/current').catch(() => ({ program: null }))).program;
   const next = program?.status === 'active' ? program.days.find(d => d.status === 'planned') : null;
   mount(view, html`<div class="wrap">
-    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Les séances en salle sont gratuites ; les séances à la maison font partie de l\'offre MOVE Maison. Chaque exercice est démontré et expliqué, avec un programme construit selon tes objectifs.' })}
+    ${pageHead('Move', { eyebrow: 'Sport', sub: 'Toutes les séances sont gratuites, en salle comme à la maison. Chaque exercice est démontré et expliqué, avec un programme construit selon tes objectifs.' })}
     <div class="grid g2">
       <div class="card pad stack" style="background:linear-gradient(150deg,#fff,#F7EBEE)">
         <span class="eyebrow">Mon programme</span>
@@ -70,7 +70,7 @@ export async function home(view) {
       ${['home', 'gym'].map(p => html`<a class="card tile" href="#/move/seances?lieu=${p}">
         <div class="ph" style="aspect-ratio:16/8;background:linear-gradient(160deg,#fff,#F3E3E7)"><div class="demo" data-move="${p === 'home' ? 'bridge' : 'rower'}" data-name="" data-fit="bottom" style="border:0;background:transparent;height:100%"></div>
           ${m && !m.access[p] ? html`<span class="tag lock">${icon('lock', 'style="width:12px;height:12px"')} Offre MOVE ${PLACE[p]}</span>` : ''}</div>
-        <div class="body"><span class="title">${p === 'home' ? 'À la maison' : 'En salle'}</span><span class="muted small">${p === 'home' ? '14 séances, avec peu ou pas de matériel · offre MOVE Maison' : '15 séances sur machines et charges libres · gratuites'}</span></div></a>`)}
+        <div class="body"><span class="title">${p === 'home' ? 'À la maison' : 'En salle'}</span><span class="muted small">${p === 'home' ? '14 séances, avec peu ou pas de matériel · gratuites' : '15 séances sur machines et charges libres · gratuites'}</span></div></a>`)}
     </div>
     ${store.me ? html`<div class="row section"><a class="btn ghost" href="#/move/historique">${icon('calendar')} Historique et progression</a></div>` : ''}
   </div>`);

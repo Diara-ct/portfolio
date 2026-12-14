@@ -86,43 +86,50 @@ test('administration réservée à la propriétaire (vérifiée côté serveur)'
   assert.equal((await owner.get('/admin/overview')).status, 200);
 });
 
-test('contenu payant protégé côté serveur', async () => {
+// NOURISH et MOVE sont gratuits (choix de la propriétaire) ; la protection côté serveur reste testée en réactivant le payant
+const PAID = { book: true, nourish: true, move_home: true, move_gym: false };
+const FREE = { book: true, nourish: false, move_home: false, move_gym: false };
+
+test('NOURISH et MOVE gratuits, contenu payant protégé côté serveur', async () => {
   const c = client();
   await register(c);
+  // Gratuits sans achat
+  assert.equal((await c.get('/nourish/recipes/thieboudienne')).status, 200);
+  assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 200);
+  assert.equal((await c.get('/move/exercises/chaise-murale')).status, 200);
+  assert.ok(!(await c.get('/move/exercises')).body.exercises.some(e => e.locked));
+  const { db } = require('../server/db');
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id IN ('nourish', 'move-maison', 'move-salle')").get().n, 0);
+  const acc = (await c.get('/shop')).body.access;
+  for (const k of ['nourish', 'move_home', 'move_gym']) assert.equal(acc[k].paid, false, k);
+  assert.equal(acc.book.paid, true);
+  // Si la propriétaire remet une section en payant, le serveur la protège aussitôt
+  assert.equal((await owner.put('/admin/settings', { paywall: PAID })).status, 200);
   const r = await c.get('/nourish/recipes/thieboudienne');
   assert.equal(r.status, 402);
   assert.equal(r.body.code, 'payment_required');
   assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 402);
-  // Les séances en salle sont gratuites, sans achat
-  const gym = await c.get('/move/sessions/gym-full-body-debutante');
-  assert.equal(gym.status, 200);
-  // Fiches d'exercices : celles réservées à la maison sont payantes, celles de la salle gratuites
+  assert.equal((await c.get('/move/sessions/gym-full-body-debutante')).status, 200);
   assert.equal((await c.get('/move/exercises/chaise-murale')).status, 402);
-  assert.equal((await c.get('/move/exercises/kickback-poulie')).status, 200);
-  const lib = (await c.get('/move/exercises')).body.exercises;
-  const locked = lib.find(e => e.id === 'chaise-murale');
+  const locked = (await c.get('/move/exercises')).body.exercises.find(e => e.id === 'chaise-murale');
   assert.equal(locked.locked, true);
   assert.equal(locked.cues, undefined);
-  assert.ok(gym.body.session);
-  const { db } = require('../server/db');
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id = 'move-salle'").get().n, 0);
-  assert.ok(!JSON.parse(db.prepare("SELECT grants FROM products WHERE id = 'girlyspace-integral'").get().grants).includes('move_gym'));
-  assert.equal((await c.get('/shop')).body.access.move_gym.paid, false);
-  // Le catalogue reste consultable, sans les fiches complètes
   const list = await c.get('/nourish/recipes');
   assert.equal(list.body.recipes.length, 76);
   assert.equal(list.body.recipes[0].ingredients, undefined);
+  await owner.put('/admin/settings', { paywall: FREE });
 });
 
 test('une offre sans prix ne peut pas être activée ni achetée', async () => {
-  const r = await owner.patch('/admin/products/nourish', { active: true });
+  const r = await owner.patch('/admin/products/livre', { active: true });
   assert.equal(r.status, 400);
   const shop = await client().get('/shop');
-  assert.ok(!shop.body.products.some(p => p.id === 'nourish'));
+  assert.ok(!shop.body.products.some(p => p.id === 'livre'));
 });
 
 test('codes d\'accès : uniques, usage unique, liés à un seul appareil', async () => {
-  const gen = await owner.post('/admin/codes', { productId: 'nourish', count: 3 });
+  await owner.put('/admin/settings', { paywall: PAID });
+  const gen = await owner.post('/admin/codes', { productId: 'girlyspace-integral', count: 3 });
   assert.equal(gen.status, 201);
   const codes = gen.body.codes;
   assert.equal(new Set(codes).size, 3);
@@ -148,6 +155,7 @@ test('codes d\'accès : uniques, usage unique, liés à un seul appareil', async
   // Un code révoqué ne fonctionne plus
   const id = (await owner.get('/admin/codes')).body.codes.find(c => c.status === 'unused').id;
   assert.equal((await owner.post(`/admin/codes/${id}/revoke`)).status, 200);
+  await owner.put('/admin/settings', { paywall: FREE });
 });
 
 test('Wave manuel : aucun accès avant la validation de la propriétaire', async () => {
@@ -240,9 +248,6 @@ test('amies : demande, acceptation, retrait', async () => {
 test('recettes : mise à l\'échelle des portions et liste de courses par unités compatibles', async () => {
   const c = client('appareil-recette-000003');
   await register(c);
-  await owner.patch('/admin/products/nourish', {});
-  const code = (await owner.post('/admin/codes', { productId: 'nourish', count: 1 })).body.codes[0];
-  await c.post('/shop/redeem', { code });
   const two = (await c.get('/nourish/recipes/thieboudienne')).body.recipe;
   const four = (await c.get('/nourish/recipes/thieboudienne?servings=4')).body.recipe;
   assert.equal(two.servings, 2);
@@ -260,8 +265,6 @@ test('recettes : mise à l\'échelle des portions et liste de courses par unité
 test('MOVE : programme, séance manquée jamais déplacée automatiquement, douleur jamais reproposée', async () => {
   const c = client('appareil-move-00000004');
   await register(c);
-  const code = (await owner.post('/admin/codes', { productId: 'move-maison', count: 1 })).body.codes[0];
-  assert.equal((await c.post('/shop/redeem', { code })).status, 200);
   const draft = await c.post('/move/programs/draft', { place: 'home', goal: 'fessiers', level: 'debutante', perWeek: 3, duration: 30, weeks: 4, equipment: ['tapis'], constraints: [] });
   assert.equal(draft.status, 201);
   const p = draft.body.program;
@@ -295,8 +298,11 @@ test('codes de lancement : débloquent toutes les sections payantes, une seule f
   const b = client();
   await register(b);
   assert.equal((await b.post('/shop/redeem', { code: '111111' })).status, 409);
+  await owner.put('/admin/settings', { paywall: PAID });
+  assert.equal((await a.get('/nourish/recipes/thieboudienne')).status, 200);
   a.setDevice('appareil-lancement-0002');
   assert.equal((await a.get('/nourish/recipes/thieboudienne')).body.code, 'other_device');
+  await owner.put('/admin/settings', { paywall: FREE });
 });
 
 test('livre : extrait offert lisible, chapitres payants jamais envoyés sans accès', async () => {

@@ -64,8 +64,6 @@ const COMMUNITIES = [
 // Offres créées SANS prix et désactivées : la propriétaire fixe les prix avant toute mise en vente.
 const PRODUCTS = [
   ['livre', 'Le livre « Ce que le cœur traverse »', 'Lecture intégrale dans l\'application, sur ordinateur ou mobile.', ['book']],
-  ['nourish', 'NOURISH', 'La bibliothèque complète de 76 recettes, portions ajustables et liste de courses.', ['nourish']],
-  ['move-maison', 'MOVE — Maison', 'Les 14 séances à domicile et le programme personnalisé à la maison.', ['move_home']],
   ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison.', ['book', 'nourish', 'move_home']],
 ];
 
@@ -107,6 +105,15 @@ function seed() {
     const insP = db.prepare('INSERT OR IGNORE INTO products (id, name, description, grants, position) VALUES (?, ?, ?, ?, ?)');
     PRODUCTS.forEach(([id, name, desc, grants], i) => insP.run(id, name, desc, JSON.stringify(grants), i));
 
+    // NOURISH et MOVE à la maison gratuits (décision de la propriétaire, décembre 2026) : les offres seules sont retirées de la boutique
+    if (!getSetting('free_nourish_move_v1')) {
+      setSetting('paywall', { ...getSetting('paywall', {}), nourish: false, move_home: false });
+      for (const id of ['nourish', 'move-maison']) {
+        if (db.prepare('SELECT 1 FROM orders WHERE product_id = ?').get(id)) db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(id);
+        else db.prepare('DELETE FROM products WHERE id = ?').run(id);
+      }
+      setSetting('free_nourish_move_v1', true);
+    }
     // Séances en salle gratuites (décision de la propriétaire) : on retire l'offre « MOVE — Salle » des bases existantes.
     if (!getSetting('gym_free_v1')) {
       const sold = db.prepare("SELECT 1 FROM orders WHERE product_id = 'move-salle'").get();
