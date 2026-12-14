@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Portfolio - GirlySpace</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="premium.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-wrap">
+        <a class="brand" href="index.html">DIARA TOURE</a>
+        <button class="menu-toggle" aria-label="Ouvrir le menu">☰</button>
+        <nav class="site-nav">
+          <div class="nav-center">
+            <a href="index.html" class="nav-link" data-i18n="navHome">Accueil</a>
+            <a href="about.html" class="nav-link" data-i18n="navAbout">À propos</a>
+            <a href="projects.html" class="nav-link active" data-i18n="navProjects">Projets</a>
+            <a href="contact.html" class="nav-link" data-i18n="navContact">Contact</a>
+          </div>
+          <div class="nav-right">
+            <a href="assets/mon_CV.pdf" class="cv-btn" data-i18n="navCv" download>CV</a>
+            <div class="lang-switch">
+              <button data-lang="fr" class="active">FR</button>
+              <button data-lang="en">EN</button>
+              <button data-lang="es">ES</button>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="detail-hero fade">
+        <a class="back" href="projects.html" data-i18n="backProjects">Retour aux projets</a>
+        <span class="status" data-i18n="gsStatus">En ligne · Application web installable</span>
+        <h1 class="section-title">GirlySpace</h1>
+        <p class="lead" data-i18n="gsLead">Une application lifestyle premium pensée pour les femmes : sport, recettes, beauté, musique, communauté et un livre, réunis dans un seul espace.</p>
+        <div class="btn-row"><a class="btn primary" href="https://girlyspace.onrender.com" target="_blank" rel="noopener" data-i18n="visitSite">Visiter le site</a></div>
+      </section>
+
+      <section class="gs-demo fade">
+        <div class="gs-phone">
+          <video src="assets/girlyspace/demo.mp4" poster="assets/girlyspace/poster.jpg" controls playsinline muted preload="metadata"></video>
+        </div>
+        <div class="gs-demo-text">
+          <h2 class="section-title" data-i18n="gsDemoTitle">Démo de l'application</h2>
+          <p class="section-sub" data-i18n="gsDemoSub">Une minute pour faire le tour de l'application sur téléphone : Move, Nourish, Beauty, Moodboards, Musique et Connect.</p>
+          <p class="section-sub caption" data-i18n="gsDemoNote">Démo réalisée sur une copie de test, avec des comptes fictifs.</p>
+        </div>
+      </section>
+
+      <section class="split fade">
+        <article class="panel"><h2 data-i18n="features">Fonctionnalités</h2>
+          <ul class="clean">
+            <li data-i18n="gsF1">Move : séances à la maison et en salle, exercices démontrés par un avatar animé, programme personnalisé</li>
+            <li data-i18n="gsF2">Nourish : 76 recettes du monde, portions ajustables et liste de courses</li>
+            <li data-i18n="gsF3">Beauty et Inspo : galeries d'inspiration et moodboards personnels</li>
+            <li data-i18n="gsF4">Musique : un vinyle par artiste, vidéos officielles lues dans l'appli, biographies en français, anglais et espagnol</li>
+            <li data-i18n="gsF5">Connect : communautés par pays, stories éphémères et messages privés</li>
+            <li data-i18n="gsF6">Le livre « Ce que le cœur traverse » à lire dans l'application, paiement par carte (Stripe) ou Wave</li>
+            <li data-i18n="gsF7">Espace d'administration : membres, offres, contenus et modération</li>
+          </ul></article>
+        <article class="panel note"><h2 data-i18n="gsTechTitle">Sous le capot</h2>
+          <ul class="clean">
+            <li data-i18n="gsT1">Node.js et Express, base SQLite sauvegardée en continu sur Supabase</li>
+            <li data-i18n="gsT2">Application web installable (PWA), en JavaScript sans framework</li>
+            <li data-i18n="gsT3">Paiements Stripe et Wave, codes d'accès liés à un seul appareil</li>
+            <li data-i18n="gsT4">API YouTube : catalogue musical rempli depuis les chaînes officielles des artistes</li>
+            <li data-i18n="gsT5">Accès payants et droits d'administration vérifiés côté serveur</li>
+          </ul>
+          <div class="tags"><span>Node.js</span><span>PWA</span><span>SQLite</span><span>Stripe</span><span>UX/UI</span></div></article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container" data-i18n="footerText">© 2026 Diara Touré · Basée à Lyon, France</div>
+    </footer>
+    <script src="script.js"></script>
+    <script src="premium.js"></script>
+  </body>
+</html>
