@@ -1,0 +1,18 @@
+{
+  "appId": "com.girlyspace.app",
+  "appName": "GirlySpace",
+  "webDir": "public",
+  "server": {
+    "url": "https://REMPLACER-PAR-VOTRE-DOMAINE",
+    "cleartext": false
+  },
+  "ios": {
+    "appendUserAgent": "GirlySpaceApp",
+    "contentInset": "always",
+    "backgroundColor": "#F5EFE9",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": { "backgroundColor": "#F5EFE9", "launchShowDuration": 800 }
+  }
+}

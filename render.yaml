@@ -1,0 +1,37 @@
+# Mise en ligne de GirlySpace sur Render (Blueprint). Les valeurs « sync: false » se saisissent dans le tableau de bord.
+services:
+  - type: web
+    name: girlyspace
+    runtime: docker
+    rootDir: girlyspace
+    dockerfilePath: ./Dockerfile
+    # Offre gratuite. Les données sont sauvegardées en continu dans Supabase (bucket privé « donnees ») et
+    # restaurées à chaque démarrage : rien n'est perdu quand le site se met en veille ou redémarre.
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      # Clé secrète Supabase (Project Settings → API Keys → Secret keys) : indispensable pour sauvegarder les données
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      # Manuscrit complet : le déposer en « Secret File » (manuscrit.json) dans Render, puis garder cette valeur
+      - key: BOOK_MANUSCRIPT
+        value: /etc/secrets/manuscrit.json
+      - key: OWNER_EMAIL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: GS_LAUNCH_CODES
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: WAVE_API_KEY
+        sync: false
+      - key: WAVE_WEBHOOK_SECRET
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false

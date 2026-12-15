@@ -1,0 +1,5 @@
+node_modules/
+data/
+.env
+# Manuscrit complet du livre (contenu payant) : jamais dans le dépôt public
+content/private/
