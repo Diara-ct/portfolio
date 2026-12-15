@@ -1,0 +1,11 @@
+girlyspace/
+config/
+vendor/
+*.php
+composer.*
+render.yaml
+*.zip
+GirlySpace-*.mp4
+girlyspace-*.mp4
+girlyspace-*.jpg
+girlyspace-*.png
