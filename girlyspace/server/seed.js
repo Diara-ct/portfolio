@@ -145,6 +145,18 @@ function seed() {
       db.prepare("UPDATE products SET description = ?, grants = ? WHERE id = 'girlyspace-integral'").run('Le livre, NOURISH et MOVE maison et salle.', JSON.stringify(['book', 'nourish', 'move_home', 'move_gym']));
       setSetting('paid_move_v1', true);
     }
+    // Codes de lancement déjà utilisés quand la salle était gratuite : l'accès salle leur est ajouté
+    // (décision de la propriétaire), sur le même appareil et avec le même état (révoqué, expiration) que le reste du code.
+    if (!getSetting('launch_codes_gym_v1')) {
+      const codes = db.prepare("SELECT id FROM access_codes WHERE label = 'Codes de lancement' AND status = 'redeemed'").all();
+      for (const c of codes) {
+        const ref = `code:${c.id}`;
+        if (db.prepare("SELECT 1 FROM entitlements WHERE source = 'code' AND source_ref = ? AND key = 'move_gym'").get(ref)) continue;
+        const e = db.prepare("SELECT * FROM entitlements WHERE source = 'code' AND source_ref = ? ORDER BY (key = 'move_home') DESC, id LIMIT 1").get(ref);
+        if (e) db.prepare("INSERT INTO entitlements (user_id, key, source, source_ref, device_id, expires_at, revoked) VALUES (?, 'move_gym', 'code', ?, ?, ?, ?)").run(e.user_id, ref, e.device_id, e.expires_at, e.revoked);
+      }
+      setSetting('launch_codes_gym_v1', true);
+    }
 
     // Musique : première chanson de démonstration (vidéo officielle à ajouter par la propriétaire dans l'administration).
     // Les textes sont des présentations écrites par GirlySpace : ni paroles ni traduction de paroles.
