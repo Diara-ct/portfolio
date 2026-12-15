@@ -12,7 +12,10 @@ function createApp() {
   seed();
   require('./music-autofill').autoStart();
   const app = express();
-  app.set('trust proxy', process.env.TRUST_PROXY ? Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY : false);
+  // Derrière le proxy de Render, l'adresse IP réelle de la visiteuse est dans X-Forwarded-For : sans ce réglage,
+  // tout le monde partagerait la même IP et les limites anti-force-brute bloqueraient toutes les membres à la fois.
+  const tp = process.env.TRUST_PROXY ?? (process.env.RENDER ? '1' : '');
+  app.set('trust proxy', tp ? (Number(tp) || tp) : false);
   app.disable('x-powered-by');
   const mediaOrigin = (() => { try { return new URL(require('./media').MEDIA_BASE).origin; } catch { return null; } })();
   app.use(helmet({

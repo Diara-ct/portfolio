@@ -21,12 +21,12 @@
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "multer": "^2.5.0",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.7",
     "stripe": "^23.3.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/ios": "^9.1.1"
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0"
   }
 }
