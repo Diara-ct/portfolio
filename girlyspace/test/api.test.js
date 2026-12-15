@@ -86,34 +86,49 @@ test('administration réservée à la propriétaire (vérifiée côté serveur)'
   assert.equal((await owner.get('/admin/overview')).status, 200);
 });
 
-// NOURISH et MOVE sont gratuits (choix de la propriétaire) ; la protection côté serveur reste testée en réactivant le payant
-const PAID = { book: true, nourish: true, move_home: true, move_gym: false };
-const FREE = { book: true, nourish: false, move_home: false, move_gym: false };
+// NOURISH est gratuit ; MOVE (maison et salle) et le livre sont payants (choix de la propriétaire).
+// La protection côté serveur de NOURISH reste testée en le remettant payant.
+const PAID = { book: true, nourish: true, move_home: true, move_gym: true };
+const FREE = { book: true, nourish: false, move_home: true, move_gym: true };
 
-test('NOURISH et MOVE gratuits, contenu payant protégé côté serveur', async () => {
+test('NOURISH gratuit, MOVE maison et salle payants, protégés côté serveur', async () => {
   const c = client();
   await register(c);
-  // Gratuits sans achat
   assert.equal((await c.get('/nourish/recipes/thieboudienne')).status, 200);
-  assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 200);
-  assert.equal((await c.get('/move/exercises/chaise-murale')).status, 200);
-  assert.ok(!(await c.get('/move/exercises')).body.exercises.some(e => e.locked));
-  const { db } = require('../server/db');
-  assert.equal(db.prepare("SELECT COUNT(*) n FROM products WHERE id IN ('nourish', 'move-maison', 'move-salle') AND active = 1").get().n, 0);
+  // MOVE : séances et fiches propres à un lieu réservées aux offres MOVE Maison / MOVE Salle
+  const home = await c.get('/move/sessions/home-full-body-debutante');
+  assert.equal(home.status, 402);
+  assert.equal(home.body.code, 'payment_required');
+  assert.equal((await c.get('/move/sessions/gym-full-body-debutante')).status, 402);
+  assert.equal((await c.get('/move/exercises/chaise-murale')).status, 402);
+  assert.equal((await c.get('/move/exercises/kickback-poulie')).status, 402);
+  const ex = (await c.get('/move/exercises')).body.exercises;
+  for (const id of ['chaise-murale', 'kickback-poulie']) {
+    const e = ex.find(x => x.id === id);
+    assert.equal(e.locked, true, id);
+    assert.equal(e.cues, undefined, id);
+  }
+  assert.ok(ex.some(e => e.place === 'both' && !e.locked));
   const acc = (await c.get('/shop')).body.access;
-  for (const k of ['nourish', 'move_home', 'move_gym']) assert.equal(acc[k].paid, false, k);
-  assert.equal(acc.book.paid, true);
-  // Si la propriétaire remet une section en payant, le serveur la protège aussitôt
+  assert.equal(acc.nourish.paid, false);
+  for (const k of ['book', 'move_home', 'move_gym']) assert.equal(acc[k].paid, true, k);
+  // Offres MOVE remises en boutique, sans prix inventé : désactivées tant que la propriétaire n'a pas fixé le prix
+  const { db } = require('../server/db');
+  const prods = db.prepare("SELECT id, active, price_eur_cents, price_xof, grants FROM products WHERE id IN ('move-maison', 'move-salle') ORDER BY id").all();
+  assert.deepEqual(prods.map(p => [p.id, p.active, p.price_eur_cents, p.price_xof, JSON.parse(p.grants)]),
+    [['move-maison', 0, null, null, ['move_home']], ['move-salle', 0, null, null, ['move_gym']]]);
+  assert.deepEqual(JSON.parse(db.prepare("SELECT grants FROM products WHERE id = 'girlyspace-integral'").get().grants), ['book', 'nourish', 'move_home', 'move_gym']);
+  // Avec un accès MOVE Salle seul, la salle s'ouvre et la maison reste fermée
+  const { grant } = require('../server/access');
+  const uid = db.prepare('SELECT id FROM users ORDER BY id DESC LIMIT 1').get().id;
+  grant(uid, ['move_gym'], 'test', null);
+  assert.equal((await c.get('/move/sessions/gym-full-body-debutante')).status, 200);
+  assert.equal((await c.get('/move/exercises/kickback-poulie')).status, 200);
+  assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 402);
+  // NOURISH : si la propriétaire le remet payant, le serveur le protège aussitôt
   assert.equal((await owner.put('/admin/settings', { paywall: PAID })).status, 200);
   const r = await c.get('/nourish/recipes/thieboudienne');
   assert.equal(r.status, 402);
-  assert.equal(r.body.code, 'payment_required');
-  assert.equal((await c.get('/move/sessions/home-full-body-debutante')).status, 402);
-  assert.equal((await c.get('/move/sessions/gym-full-body-debutante')).status, 200);
-  assert.equal((await c.get('/move/exercises/chaise-murale')).status, 402);
-  const locked = (await c.get('/move/exercises')).body.exercises.find(e => e.id === 'chaise-murale');
-  assert.equal(locked.locked, true);
-  assert.equal(locked.cues, undefined);
   const list = await c.get('/nourish/recipes');
   assert.equal(list.body.recipes.length, 76);
   assert.equal(list.body.recipes[0].ingredients, undefined);
@@ -265,6 +280,10 @@ test('recettes : mise à l\'échelle des portions et liste de courses par unité
 test('MOVE : programme, séance manquée jamais déplacée automatiquement, douleur jamais reproposée', async () => {
   const c = client('appareil-move-00000004');
   await register(c);
+  // Sans offre MOVE Maison, pas de programme à la maison
+  assert.equal((await c.post('/move/programs/draft', { place: 'home', goal: 'fessiers', level: 'debutante', perWeek: 3, duration: 30, weeks: 4, equipment: ['tapis'], constraints: [] })).status, 402);
+  const { db } = require('../server/db');
+  require('../server/access').grant(db.prepare('SELECT id FROM users ORDER BY id DESC LIMIT 1').get().id, ['move_home'], 'test', null);
   const draft = await c.post('/move/programs/draft', { place: 'home', goal: 'fessiers', level: 'debutante', perWeek: 3, duration: 30, weeks: 4, equipment: ['tapis'], constraints: [] });
   assert.equal(draft.status, 201);
   const p = draft.body.program;
@@ -293,7 +312,7 @@ test('codes de lancement : débloquent toutes les sections payantes, une seule f
   await register(a);
   const r = await a.post('/shop/redeem', { code: '111111' });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.keys.sort(), ['book', 'move_home', 'nourish']);
+  assert.deepEqual(r.body.keys.sort(), ['book', 'move_gym', 'move_home', 'nourish']);
   for (const k of ['book', 'nourish', 'move_home', 'move_gym']) assert.equal(r.body.access[k].access, true, k);
   const b = client();
   await register(b);

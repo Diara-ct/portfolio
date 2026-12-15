@@ -64,7 +64,13 @@ const COMMUNITIES = [
 // Offres créées SANS prix et désactivées : la propriétaire fixe les prix avant toute mise en vente.
 const PRODUCTS = [
   ['livre', 'Le livre « Ce que le cœur traverse »', 'Lecture intégrale dans l\'application, sur ordinateur ou mobile.', ['book']],
-  ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison.', ['book', 'nourish', 'move_home']],
+  ['girlyspace-integral', 'GirlySpace intégral', 'Le livre, NOURISH et MOVE maison et salle.', ['book', 'nourish', 'move_home', 'move_gym']],
+];
+
+// Offres MOVE remises en vente (décision de la propriétaire, décembre 2026) : prix fixés par elle dans l'administration.
+const MOVE_PRODUCTS = [
+  ['move-maison', 'MOVE — Maison', 'Les 14 séances à domicile et le programme personnalisé à la maison.', ['move_home']],
+  ['move-salle', 'MOVE — Salle', 'Les 15 séances en salle et le programme personnalisé en salle.', ['move_gym']],
 ];
 
 // Texte de présentation et extrait gratuit : repris à l'identique de la page du livre créée avec l'autrice.
@@ -125,6 +131,19 @@ function seed() {
       const pw = getSetting('paywall', {});
       if (pw.move_gym !== undefined) setSetting('paywall', { ...pw, move_gym: false });
       setSetting('gym_free_v1', true);
+    }
+    // MOVE maison et salle redeviennent payants (décision de la propriétaire, 15 décembre 2026).
+    // Une offre encore en base retrouve son prix ; une offre supprimée est recréée sans prix et reste
+    // désactivée jusqu'à ce que la propriétaire fixe son prix. Les droits déjà accordés ne sont pas touchés.
+    if (!getSetting('paid_move_v1')) {
+      setSetting('paywall', { ...getSetting('paywall', {}), move_home: true, move_gym: true });
+      MOVE_PRODUCTS.forEach(([id, name, desc, grants], i) => {
+        const p = db.prepare('SELECT * FROM products WHERE id = ?').get(id);
+        if (!p) db.prepare('INSERT INTO products (id, name, description, grants, active, position) VALUES (?, ?, ?, ?, 0, ?)').run(id, name, desc, JSON.stringify(grants), 2 + i);
+        else if (p.price_eur_cents != null || p.price_xof != null) db.prepare("UPDATE products SET active = 1, updated_at = datetime('now') WHERE id = ?").run(id);
+      });
+      db.prepare("UPDATE products SET description = ?, grants = ? WHERE id = 'girlyspace-integral'").run('Le livre, NOURISH et MOVE maison et salle.', JSON.stringify(['book', 'nourish', 'move_home', 'move_gym']));
+      setSetting('paid_move_v1', true);
     }
 
     // Musique : première chanson de démonstration (vidéo officielle à ajouter par la propriétaire dans l'administration).
